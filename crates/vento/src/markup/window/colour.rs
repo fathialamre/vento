@@ -14,8 +14,10 @@ use log::debug;
 use slint::{ComponentHandle, Image};
 use vento_core::markup::Picture;
 use vento_core::markup::color::{Hsv, Rgba, wheel_pick, wheel_point};
+use vento_core::markup::render::Placement;
 use vento_core::markup::shape::Style;
 
+use super::super::logic::{in_crop, to_picture};
 use super::super::wheel_img::wheel;
 use super::{MarkupView, slint_color};
 
@@ -23,13 +25,18 @@ use super::{MarkupView, slint_color};
 /// at this size.
 const WHEEL_PT: f32 = 200.0;
 
-/// What the popover shows while a colour or an opacity is being picked.
+/// What the popover shows while a colour or an opacity is being picked,
+/// kept apart from the committed ones until the pick ends.
 pub(super) struct ColourState {
     /// The colour on the wheel and the sliders; hue and saturation are kept
     /// when the brightness takes the colour to black or grey.
     hsv: Cell<Hsv>,
     /// The opacity on its slider, in percent.
     opacity: Cell<u8>,
+    /// A colour has been picked and not committed yet.
+    colour_live: Cell<bool>,
+    /// An opacity has been picked and not committed yet.
+    opacity_live: Cell<bool>,
     /// The device scale the wheel's picture was drawn for; 0 before it is.
     wheel_scale: Cell<f32>,
     /// A valid hex code is being typed: the field is not written to.
@@ -42,9 +49,64 @@ impl ColourState {
         ColourState {
             hsv: Cell::new(Hsv::from_rgba(colour)),
             opacity: Cell::new(100),
+            colour_live: Cell::new(false),
+            opacity_live: Cell::new(false),
             wheel_scale: Cell::new(0.0),
             typing: Cell::new(false),
         }
+    }
+
+    /// The wheel or the Brightness slider picks `hsv`.
+    fn pick(&self, hsv: Hsv) {
+        self.hsv.set(hsv);
+        self.colour_live.set(true);
+    }
+
+    /// The Opacity slider picks `opacity`.
+    fn pick_opacity(&self, opacity: u8) {
+        self.opacity.set(opacity);
+        self.opacity_live.set(true);
+    }
+
+    /// The pick ends: the colour to make the drawing colour, if one was
+    /// picked since the last commit and it is not `committed` already.
+    fn colour_to_commit(&self, committed: Rgba) -> Option<Rgba> {
+        if !self.colour_live.replace(false) {
+            return None;
+        }
+        let colour = self.hsv.get().to_rgba(255);
+        (colour != committed).then_some(colour)
+    }
+
+    /// As [`ColourState::colour_to_commit`], for the opacity.
+    fn opacity_to_commit(&self, committed: u8) -> Option<u8> {
+        if !self.opacity_live.replace(false) {
+            return None;
+        }
+        let opacity = self.opacity.get();
+        (opacity != committed).then_some(opacity)
+    }
+
+    /// Takes the committed `style` as what the popover shows: the colour
+    /// stays where the wheel had it when it is the same (so its hue
+    /// survives a trip through black), else it is placed afresh.
+    fn show(&self, style: Style) {
+        let shown = Rgba {
+            a: 255,
+            ..style.color
+        };
+        if self.hsv.get().to_rgba(255) != shown {
+            self.hsv.set(Hsv::from_rgba(shown));
+        }
+        self.opacity.set(style.opacity);
+    }
+
+    /// The popover closed: a pick not committed is dropped, and a release
+    /// that comes late commits nothing.
+    fn discard(&self, style: Style) {
+        self.colour_live.set(false);
+        self.opacity_live.set(false);
+        self.show(style);
     }
 }
 
@@ -65,6 +127,24 @@ pub fn sample(picture: &Picture, p: (f32, f32)) -> Option<Rgba> {
         b: px[2],
         a: px[3],
     })
+}
+
+/// The colour of the original `picture` under view point `p`, in points
+/// from the shown frame's top-left at `display` points per picture pixel
+/// (`place` is what the renderer placed: the crop and the frame round it).
+/// A point on the background, or on a part cropped away, is none.
+pub fn pick_colour(
+    picture: &Picture,
+    place: &Placement,
+    display: f32,
+    p: (f32, f32),
+) -> Option<Rgba> {
+    let at = to_picture(place, display, p);
+    if in_crop(place, at) {
+        sample(picture, at)
+    } else {
+        None
+    }
 }
 
 /// The colour a hex field's text means: `#rrggbb`, spaces around it
@@ -132,6 +212,10 @@ impl MarkupView {
             let with = with.clone();
             window.on_eyedropper_clicked(move || with(&|v| v.toggle_eyedropper()));
         }
+        {
+            let with = with.clone();
+            window.on_colour_closed(move || with(&|v| v.colour_closed()));
+        }
         window.on_colour_clicked(move || with(&|v| v.colour_clicked()));
     }
 
@@ -173,17 +257,16 @@ impl MarkupView {
     /// did not come from the wheel (a recent colour, the eyedropper) is
     /// placed on it afresh.
     pub(super) fn show_colour(&self) {
-        let state = &self.colour;
-        let style = self.style.get();
-        let shown = Rgba {
-            a: 255,
-            ..style.color
-        };
-        if state.hsv.get().to_rgba(255) != shown {
-            state.hsv.set(Hsv::from_rgba(style.color));
-        }
-        state.opacity.set(style.opacity);
-        self.paint_colour(!state.typing.get());
+        self.colour.show(self.style.get());
+        self.paint_colour(!self.colour.typing.get());
+    }
+
+    /// The popover closed (Escape, a click outside, another tool): what was
+    /// being picked and not committed is dropped, and the popover shows the
+    /// committed colour again.
+    fn colour_closed(&self) {
+        self.colour.discard(self.style.get());
+        self.paint_colour(true);
     }
 
     /// Writes the colour and opacity being picked into the popover; the
@@ -206,39 +289,45 @@ impl MarkupView {
 
     /// A press or drag on the wheel at (`fx`, `fy`) over its radius.
     fn wheel_picked(&self, fx: f32, fy: f32) {
+        if self.window.get_popup() != 2 {
+            return;
+        }
         let v = self.colour.hsv.get().v;
-        self.colour.hsv.set(wheel_pick(fx, fy, 1.0, v));
+        self.colour.pick(wheel_pick(fx, fy, 1.0, v));
         self.paint_colour(true);
     }
 
     /// The Brightness slider asks for `percent`.
     fn bright_changed(&self, percent: f32) {
+        if self.window.get_popup() != 2 {
+            return;
+        }
         self.colour
-            .hsv
-            .set(with_brightness(self.colour.hsv.get(), percent));
+            .pick(with_brightness(self.colour.hsv.get(), percent));
         self.paint_colour(true);
     }
 
     /// The pick ends: the colour on the wheel becomes the drawing colour,
     /// if it is another.
     fn commit_colour(&self) {
-        let colour = self.colour.hsv.get().to_rgba(255);
-        if colour != self.style.get().color {
+        if let Some(colour) = self.colour.colour_to_commit(self.style.get().color) {
             self.set_colour(colour);
         }
     }
 
     /// The Opacity slider asks for `percent`.
     fn opacity_changed(&self, percent: f32) {
-        self.colour.opacity.set(opacity_for(percent));
+        if self.window.get_popup() != 2 {
+            return;
+        }
+        self.colour.pick_opacity(opacity_for(percent));
         self.paint_colour(false);
     }
 
     /// The opacity slider is let go: the opacity becomes the drawing
     /// opacity, and the selected shape's (one step).
     fn commit_opacity(&self) {
-        let opacity = self.colour.opacity.get();
-        if opacity != self.style.get().opacity {
+        if let Some(opacity) = self.colour.opacity_to_commit(self.style.get().opacity) {
             self.set_opacity(opacity);
         }
     }
@@ -290,14 +379,21 @@ impl MarkupView {
         debug!("Markup eyedropper {}", if on { "on" } else { "off" });
     }
 
-    /// A press on the picture at `at` (picture pixels) while the
-    /// eyedropper is on: the pixel of the original picture under it is the
-    /// colour, and the mode ends. A press outside the picture does nothing.
-    pub(super) fn eyedrop(&self, at: (f32, f32)) {
-        if !self.on_picture(at) {
+    /// A press on the picture area at `p` (points from its top-left)
+    /// while the eyedropper is on: the pixel of the original picture under
+    /// it is the colour, and the mode ends. A press outside the shown part
+    /// of the picture (the margin, a cropped-away part) does nothing.
+    pub(super) fn eyedrop(&self, p: (f32, f32)) {
+        let fit = self.fit.get();
+        let Some(place) = self.place.get() else {
             return;
-        }
-        let picked = sample(self.renderer.borrow().picture(), at);
+        };
+        let picked = pick_colour(
+            self.renderer.borrow().picture(),
+            &place,
+            fit.display,
+            (p.0 - fit.x, p.1 - fit.y),
+        );
         if let Some(colour) = picked {
             self.set_colour(colour);
             self.window.set_eyedropper(false);
@@ -307,10 +403,12 @@ impl MarkupView {
 
 #[cfg(test)]
 mod tests {
+    use vento_core::markup::background::Background;
     use vento_core::markup::doc::Document;
     use vento_core::markup::render::Renderer;
     use vento_core::markup::shape::{Rect, ShapeKind};
 
+    use super::super::super::logic::to_points;
     use super::*;
 
     fn flat(width: u32, height: u32, c: Rgba) -> Picture {
@@ -329,38 +427,157 @@ mod tests {
         Rgba::from_hex(s).unwrap()
     }
 
+    /// A picture whose every pixel has a colour of its own.
+    fn varied(width: u32, height: u32) -> Picture {
+        let mut rgba = Vec::new();
+        for y in 0..height {
+            for x in 0..width {
+                rgba.extend_from_slice(&[
+                    (x % 256) as u8,
+                    (y % 256) as u8,
+                    ((x / 256) * 64 + (y / 256) * 16) as u8,
+                    255,
+                ]);
+            }
+        }
+        Picture {
+            width,
+            height,
+            rgba,
+        }
+    }
+
+    fn original(picture: &Picture, x: u32, y: u32) -> Rgba {
+        let at = (y as usize * picture.width as usize + x as usize) * 4;
+        let px = &picture.rgba[at..at + 4];
+        Rgba {
+            r: px[0],
+            g: px[1],
+            b: px[2],
+            a: px[3],
+        }
+    }
+
     #[test]
     fn eyedropper_reads_original() {
-        let renderer = Renderer::new(flat(1000, 1000, hex("#ff0000")));
-        let mut doc = Document::new(1000, 1000);
-        let blue = Style {
+        let picture = varied(1000, 600);
+        let renderer = Renderer::new(picture.clone());
+        let mut doc = Document::new(1000, 600);
+        // A crop that does not start at the corner, a background frame
+        // round it, and a blur over the point picked.
+        doc.set_crop(Some(Rect {
+            x: 200.0,
+            y: 100.0,
+            w: 500.0,
+            h: 300.0,
+        }));
+        doc.set_background(Some(Background::default()));
+        let style = Style {
             color: hex("#0000ff"),
             opacity: 100,
-            width_ix: 2,
+            width_ix: 1,
         };
         doc.add(
-            ShapeKind::Box {
+            ShapeKind::Blur {
                 rect: Rect {
-                    x: 100.0,
-                    y: 100.0,
-                    w: 400.0,
-                    h: 400.0,
+                    x: 280.0,
+                    y: 130.0,
+                    w: 100.0,
+                    h: 60.0,
                 },
             },
-            blue,
+            style,
         );
-        // The drawing is blue on the box's edge; the picture under it is red.
+        let place = renderer.placement(&doc);
+        assert!(place.frame.pic_x > 0 && place.frame.pic_y > 0, "a margin");
+        assert_eq!((place.crop.x, place.crop.y), (200, 100));
+        let display = 0.5;
+
+        // Under the blur, the view shows a mosaic block; the pick is the
+        // pixel of the original, found through the frame and the crop.
+        let at = (303, 151);
+        let view = to_points(&place, display, (at.0 as f32 + 0.5, at.1 as f32 + 0.5));
+        let picked = pick_colour(renderer.picture(), &place, display, view);
+        assert_eq!(picked, Some(original(&picture, at.0, at.1)));
         let drawn = renderer.export(&doc, None).unwrap();
-        let at = (100 + 200 * 1000) * 4;
+        let (fx, fy) = (
+            at.0 - place.crop.x + place.frame.pic_x,
+            at.1 - place.crop.y + place.frame.pic_y,
+        );
+        let i = (fy as usize * drawn.width as usize + fx as usize) * 4;
         assert_ne!(
-            drawn.rgba[at..at + 3],
-            [255, 0, 0],
-            "the box is drawn there"
+            drawn.rgba[i..i + 3],
+            [
+                original(&picture, at.0, at.1).r,
+                original(&picture, at.0, at.1).g,
+                original(&picture, at.0, at.1).b
+            ],
+            "the blur changed what the view shows there"
         );
+
+        // The corners of the shown part.
+        for (x, y) in [(200, 100), (699, 399)] {
+            let v = to_points(&place, display, (x as f32 + 0.5, y as f32 + 0.5));
+            assert_eq!(
+                pick_colour(renderer.picture(), &place, display, v),
+                Some(original(&picture, x, y))
+            );
+        }
+        // The background margin, and the picture cropped away (to the left
+        // of and above the crop), give nothing.
         assert_eq!(
-            sample(renderer.picture(), (100.5, 300.5)),
-            Some(hex("#ff0000"))
+            pick_colour(renderer.picture(), &place, display, (1.0, 1.0)),
+            None
         );
+        for gone in [
+            (100.5, 250.5),
+            (400.5, 50.5),
+            (800.5, 250.5),
+            (400.5, 500.5),
+        ] {
+            let v = to_points(&place, display, gone);
+            assert_eq!(pick_colour(renderer.picture(), &place, display, v), None);
+        }
+    }
+
+    #[test]
+    fn closing_the_popover_discards_the_preview() {
+        let red = hex("#ff0000");
+        let blue = hex("#0000ff");
+        let committed = Style {
+            color: red,
+            opacity: 100,
+            width_ix: 1,
+        };
+        let state = ColourState::new(red);
+        state.show(committed);
+        // A pick in progress, on the wheel and on the Opacity slider.
+        state.pick(Hsv::from_rgba(blue));
+        state.pick_opacity(40);
+        assert_eq!(state.hsv.get().to_rgba(255), blue);
+        // The popover closes (Escape, a click outside, a tool).
+        state.discard(committed);
+        assert_eq!(state.hsv.get().to_rgba(255), red, "the committed colour");
+        assert_eq!(state.opacity.get(), 100);
+        // A release that arrives late commits nothing.
+        assert_eq!(state.colour_to_commit(hex("#00ff00")), None);
+        assert_eq!(state.opacity_to_commit(80), None);
+    }
+
+    #[test]
+    fn a_pick_commits_once_and_only_when_it_changes_something() {
+        let red = hex("#ff0000");
+        let state = ColourState::new(red);
+        state.pick(Hsv::from_rgba(hex("#00ff00")));
+        assert_eq!(state.colour_to_commit(red), Some(hex("#00ff00")));
+        assert_eq!(state.colour_to_commit(red), None, "once per pick");
+        // Back to the colour in use: nothing to commit.
+        state.pick(Hsv::from_rgba(red));
+        assert_eq!(state.colour_to_commit(red), None);
+        state.pick_opacity(55);
+        assert_eq!(state.opacity_to_commit(100), Some(55));
+        state.pick_opacity(100);
+        assert_eq!(state.opacity_to_commit(100), None);
     }
 
     #[test]

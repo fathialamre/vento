@@ -10,7 +10,7 @@ use vento_core::i18n::{fill, tr, trn};
 use vento_core::markup::brush;
 use vento_core::markup::doc::Document;
 use vento_core::markup::render::{ARROW_HEAD, Placement, from_view, to_view};
-use vento_core::markup::shape::{Brush, Handle, Rect, STEP_RADIUS, Shape, ShapeKind};
+use vento_core::markup::shape::{Brush, Handle, Rect, STEP_RADIUS, Shape, ShapeKind, Style};
 use vento_core::markup::tool::Tool;
 use vento_platform::DecodeError;
 
@@ -88,6 +88,13 @@ pub fn to_points(place: &Placement, display: f32, p: (f32, f32)) -> (f32, f32) {
     to_view(display, frame_origin(place), crop_origin(place), p)
 }
 
+/// Whether picture point `p` is on the part of the picture shown (inside
+/// the crop, edges included).
+pub fn in_crop(place: &Placement, p: (f32, f32)) -> bool {
+    let c = place.crop;
+    p.0 >= c.x as f32 && p.1 >= c.y as f32 && p.0 <= (c.x + c.w) as f32 && p.1 <= (c.y + c.h) as f32
+}
+
 /// Where the picture sits in its frame.
 fn frame_origin(place: &Placement) -> (u32, u32) {
     (place.frame.pic_x, place.frame.pic_y)
@@ -110,6 +117,21 @@ pub fn one_picture_toast_text(count: usize) -> Option<String> {
 pub fn own_step<R>(doc: &mut Document, edit: impl FnOnce(&mut Document) -> R) -> R {
     doc.end_gesture();
     edit(doc)
+}
+
+/// Gives shape `id` the style `f` makes of its own, as an undo step of its
+/// own. A style the shape has already is no edit. Returns whether it was
+/// changed.
+pub fn restyle_if_changed(doc: &mut Document, id: u64, f: impl Fn(Style) -> Style) -> bool {
+    let Some(old) = doc.shapes().iter().find(|s| s.id == id).map(|s| s.style) else {
+        return false;
+    };
+    let new = f(old).clamped();
+    if new == old {
+        return false;
+    }
+    own_step(doc, |doc| doc.restyle(id, new));
+    true
 }
 
 /// The toast for a picture that did not open, in Markup's own words; `None`
@@ -512,7 +534,6 @@ mod tests {
     use vento_core::markup::background::Frame;
     use vento_core::markup::color::Rgba;
     use vento_core::markup::mosaic::PixelRect;
-    use vento_core::markup::shape::Style;
 
     use super::*;
 
@@ -588,6 +609,37 @@ mod tests {
         );
         assert_eq!(one_picture_toast_text(1), None);
         assert_eq!(one_picture_toast_text(0), None);
+    }
+
+    #[test]
+    fn an_unchanged_style_is_no_edit() {
+        let mut doc = Document::new(1000, 1000);
+        let id = doc.add(
+            ShapeKind::Line {
+                from: (0.0, 0.0),
+                to: (10.0, 10.0),
+            },
+            style(),
+        );
+        let before = doc.edit_count();
+        let same = style().color;
+        assert!(!restyle_if_changed(&mut doc, id, |s| Style {
+            color: same,
+            ..s
+        }));
+        assert!(!restyle_if_changed(&mut doc, id, |s| Style {
+            opacity: 100,
+            ..s
+        }));
+        assert!(!restyle_if_changed(&mut doc, 999, |s| s));
+        assert_eq!(doc.edit_count(), before, "no step for what is already so");
+        let blue = Rgba::from_hex("#0a84ff").expect("a colour");
+        assert!(restyle_if_changed(&mut doc, id, |s| Style {
+            color: blue,
+            ..s
+        }));
+        assert_eq!(doc.edit_count(), before + 1);
+        assert_eq!(doc.shapes()[0].style.color, blue);
     }
 
     #[test]

@@ -53,8 +53,9 @@ use vento_core::settings::MarkupPrefs;
 use vento_platform::Platform;
 
 use super::logic::{
-    CropGrab, display_scale, edits_text, handles, own_step, render_scale, shape_bounds, title_text,
-    to_picture, to_points, tool_for_key, width_for_key, window_size,
+    CropGrab, display_scale, edits_text, handles, in_crop, own_step, render_scale,
+    restyle_if_changed, shape_bounds, title_text, to_picture, to_points, tool_for_key,
+    width_for_key, window_size,
 };
 use crate::appearance;
 use crate::exec::Executor;
@@ -607,13 +608,7 @@ impl MarkupView {
 
     /// Whether `p` (picture pixels) is on the part of the picture shown.
     fn on_picture(&self, p: (f32, f32)) -> bool {
-        let Some(c) = self.place.get().map(|place| place.crop) else {
-            return false;
-        };
-        p.0 >= c.x as f32
-            && p.1 >= c.y as f32
-            && p.0 <= (c.x + c.w) as f32
-            && p.1 <= (c.y + c.h) as f32
+        self.place.get().is_some_and(|place| in_crop(&place, p))
     }
 
     /// The selection, the crop and the text being typed, drawn over the
@@ -817,20 +812,13 @@ impl MarkupView {
         self.restyle_selected(|s| Style { color: colour, ..s });
     }
 
-    /// Changes the selected shape's style with `f` (one edit).
+    /// Changes the selected shape's style with `f` (one edit; a style it
+    /// has already is none).
     fn restyle_selected(&self, f: impl Fn(Style) -> Style) {
         let Some(id) = self.selected.get() else {
             return;
         };
-        let style = self
-            .doc
-            .borrow()
-            .shapes()
-            .iter()
-            .find(|s| s.id == id)
-            .map(|s| f(s.style));
-        if let Some(style) = style {
-            own_step(&mut self.doc.borrow_mut(), |doc| doc.restyle(id, style));
+        if restyle_if_changed(&mut self.doc.borrow_mut(), id, f) {
             self.changed();
         }
     }

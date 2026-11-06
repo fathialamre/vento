@@ -23,14 +23,14 @@ impl MarkupView {
         // A drag whose release never came (the window lost the pointer)
         // ends here, so this press starts an edit of its own.
         self.end_drag();
+        // The eyedropper takes the press: it starts no shape.
+        if self.window.get_eyedropper() {
+            self.eyedrop(p);
+            return;
+        }
         let Some(at) = self.picture_point(p) else {
             return;
         };
-        // The eyedropper takes the press: it starts no shape.
-        if self.window.get_eyedropper() {
-            self.eyedrop(at);
-            return;
-        }
         // A click outside the text being typed ends it, and nothing else.
         if self.editing.get().is_some() {
             self.commit_text();

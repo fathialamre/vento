@@ -72,6 +72,8 @@ component HexField inherits Rectangle {
 component LabelledSlider inherits VerticalLayout {
     in property <string> label;
     in property <float> value;
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
     callback changed(float);
     callback released();
 
@@ -96,8 +98,8 @@ component LabelledSlider inherits VerticalLayout {
     }
 
     Slider {
-        minimum: 0;
-        maximum: 100;
+        minimum: root.minimum;
+        maximum: root.maximum;
         value: root.value;
         label: root.label;
         changed(v) => { root.changed(v); }
@@ -277,6 +279,8 @@ export component ColourPopover inherits Card {
 
         LabelledSlider {
             label: @tr("Opacity");
+            // The smallest opacity a shape can have is 10%.
+            minimum: 10;
             value: root.opacity-pct;
             changed(v) => { root.opacity-changed(v); }
             released => { root.opacity-released(); }

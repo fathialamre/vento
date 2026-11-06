@@ -344,6 +344,9 @@ export component MarkupWindow inherits Window {
     callback hex-edited(string);
     callback hex-accepted(string);
     callback eyedropper-clicked();
+    // The popover closed, by whatever means: what was being picked and
+    // not yet committed is dropped.
+    callback colour-closed();
     callback background-clicked();
     callback undo();
     callback redo();
@@ -387,6 +390,7 @@ export component MarkupWindow inherits Window {
         if (self.popup != 2) {
             self.eyedropper = false;
             keys.focus();
+            root.colour-closed();
         }
     }
 
