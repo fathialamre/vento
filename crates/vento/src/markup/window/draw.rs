@@ -10,7 +10,7 @@ use vento_core::markup::tool::Tool;
 
 use super::super::logic::{
     CropGrab, DRAW_START, HIT_SLACK, crop_dragged, crop_grab, draft_look, draft_path, drawn_kind,
-    hit,
+    hit, own_step,
 };
 use super::{Drag, MIN_CROP, MarkupView};
 
@@ -20,6 +20,9 @@ impl MarkupView {
         if self.sheet.get() || self.closed.get() {
             return;
         }
+        // A drag whose release never came (the window lost the pointer)
+        // ends here, so this press starts an edit of its own.
+        self.end_drag();
         let Some(at) = self.picture_point(p) else {
             return;
         };
@@ -47,6 +50,10 @@ impl MarkupView {
             Tool::Crop => {
                 let reach = HIT_SLACK * 1.5 / self.fit.get().display;
                 let draft = self.crop_draft.get();
+                let at = (
+                    at.0.clamp(0.0, self.size.0 as f32),
+                    at.1.clamp(0.0, self.size.1 as f32),
+                );
                 let grab = match crop_grab(draft, at, reach) {
                     // Over the whole picture (no crop yet) a drag draws one.
                     CropGrab::Move(_) if draft.is_some_and(|r| self.covers_picture(r)) => {
@@ -59,7 +66,9 @@ impl MarkupView {
             Tool::Step => {
                 if self.on_picture(at) {
                     let style = self.style.get();
-                    self.doc.borrow_mut().add(ShapeKind::Step { at }, style);
+                    own_step(&mut self.doc.borrow_mut(), |doc| {
+                        doc.add(ShapeKind::Step { at }, style)
+                    });
                     self.changed();
                 }
             }
@@ -196,7 +205,7 @@ impl MarkupView {
                 self.show_draft(None);
                 if let Some(shape) = shape {
                     let style = self.style.get();
-                    self.doc.borrow_mut().add(shape, style);
+                    own_step(&mut self.doc.borrow_mut(), |doc| doc.add(shape, style));
                     self.changed();
                 }
                 return;
@@ -243,9 +252,9 @@ impl MarkupView {
             return;
         }
         let style = self.style.get();
-        self.doc
-            .borrow_mut()
-            .add(ShapeKind::Text { at, text }, style);
+        own_step(&mut self.doc.borrow_mut(), |doc| {
+            doc.add(ShapeKind::Text { at, text }, style)
+        });
         self.changed();
     }
 
@@ -279,7 +288,7 @@ impl MarkupView {
         let crop = (!self.covers_picture(draft)).then_some(draft);
         let mut doc = self.doc.borrow_mut();
         if crop != doc.crop() {
-            doc.set_crop(crop);
+            own_step(&mut doc, |doc| doc.set_crop(crop));
         }
     }
 }

@@ -409,6 +409,33 @@ mod tests {
     }
 
     #[test]
+    fn restyle_after_end_gesture_is_its_own_step() {
+        let mut doc = Document::new(800, 600);
+        let id = arrow(&mut doc);
+        doc.begin_gesture();
+        doc.move_by(id, 5.0, 5.0);
+        doc.end_gesture();
+        doc.restyle(
+            id,
+            Style {
+                width_ix: 2,
+                ..style()
+            },
+        );
+        assert_eq!(doc.edit_count(), 3, "add, move, restyle");
+        assert!(doc.undo());
+        // Only the restyle is undone: the move stays.
+        assert_eq!(doc.shapes()[0].style, style());
+        assert_eq!(
+            doc.shapes()[0].kind,
+            ShapeKind::Arrow {
+                from: (15.0, 15.0),
+                to: (105.0, 105.0),
+            }
+        );
+    }
+
+    #[test]
     fn new_edit_clears_redo() {
         let mut doc = Document::new(800, 600);
         arrow(&mut doc);

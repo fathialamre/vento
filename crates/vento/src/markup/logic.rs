@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use vento_core::convert::looks_like_image;
 use vento_core::i18n::{fill, tr, trn};
 use vento_core::markup::brush;
+use vento_core::markup::doc::Document;
 use vento_core::markup::render::{ARROW_HEAD, Placement, from_view, to_view};
 use vento_core::markup::shape::{Brush, Handle, Rect, STEP_RADIUS, Shape, ShapeKind};
 use vento_core::markup::tool::Tool;
@@ -101,6 +102,14 @@ fn crop_origin(place: &Placement) -> (u32, u32) {
 /// first opens, so more than one is said; one (or none) is not.
 pub fn one_picture_toast_text(count: usize) -> Option<String> {
     (count > 1).then(|| tr("Markup opens one picture at a time"))
+}
+
+/// Applies `edit` to `doc` as an undo step of its own: a gesture still
+/// open (a drag whose release was lost, or a key pressed during a drag) is
+/// closed first, so the two never fold into one step.
+pub fn own_step<R>(doc: &mut Document, edit: impl FnOnce(&mut Document) -> R) -> R {
+    doc.end_gesture();
+    edit(doc)
 }
 
 /// The toast for a picture that did not open, in Markup's own words; `None`
@@ -579,6 +588,41 @@ mod tests {
         );
         assert_eq!(one_picture_toast_text(1), None);
         assert_eq!(one_picture_toast_text(0), None);
+    }
+
+    #[test]
+    fn a_width_change_during_a_drag_is_its_own_step() {
+        let mut doc = Document::new(1000, 1000);
+        let id = doc.add(
+            ShapeKind::Line {
+                from: (0.0, 0.0),
+                to: (10.0, 10.0),
+            },
+            style(),
+        );
+        // A move under way, its release not yet seen, then the 3 key.
+        doc.begin_gesture();
+        doc.move_by(id, 20.0, 0.0);
+        own_step(&mut doc, |doc| {
+            doc.restyle(
+                id,
+                Style {
+                    width_ix: 2,
+                    ..style()
+                },
+            )
+        });
+        assert_eq!(doc.edit_count(), 3, "add, move, width");
+        assert!(doc.undo());
+        assert_eq!(doc.shapes()[0].style.width_ix, 1);
+        assert_eq!(
+            doc.shapes()[0].kind,
+            ShapeKind::Line {
+                from: (20.0, 0.0),
+                to: (30.0, 10.0),
+            },
+            "the move stays"
+        );
     }
 
     #[test]

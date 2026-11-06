@@ -53,7 +53,7 @@ use vento_core::settings::MarkupPrefs;
 use vento_platform::Platform;
 
 use super::logic::{
-    CropGrab, display_scale, edits_text, handles, render_scale, shape_bounds, title_text,
+    CropGrab, display_scale, edits_text, handles, own_step, render_scale, shape_bounds, title_text,
     to_picture, to_points, tool_for_key, width_for_key, window_size,
 };
 use crate::appearance;
@@ -780,6 +780,7 @@ impl MarkupView {
     /// Picks line width `ix` (0 thin, 1 medium, 2 thick); a selected shape
     /// takes it.
     fn pick_width(&self, ix: u8) {
+        self.end_drag();
         let ix = ix.min(2);
         let style = Style {
             width_ix: ix,
@@ -794,6 +795,7 @@ impl MarkupView {
     /// Makes `colour` the drawing colour, first among the recent ones; a
     /// selected shape takes it.
     pub fn set_colour(&self, colour: Rgba) {
+        self.end_drag();
         let colour = Rgba { a: 255, ..colour };
         let style = Style {
             color: colour,
@@ -825,7 +827,7 @@ impl MarkupView {
             .find(|s| s.id == id)
             .map(|s| f(s.style));
         if let Some(style) = style {
-            self.doc.borrow_mut().restyle(id, style);
+            own_step(&mut self.doc.borrow_mut(), |doc| doc.restyle(id, style));
             self.changed();
         }
     }
@@ -834,7 +836,12 @@ impl MarkupView {
     /// in the settings file (only what `f` changes, so another window's
     /// choices are kept).
     fn remember(&self, f: impl Fn(&mut MarkupPrefs)) {
-        f(&mut self.prefs.borrow_mut());
+        let mut prefs = self.prefs.borrow().clone();
+        f(&mut prefs);
+        if prefs == *self.prefs.borrow() {
+            return;
+        }
+        *self.prefs.borrow_mut() = prefs;
         if let Err(e) = self.ctx.settings.update(|s| f(&mut s.markup)) {
             warn!("cannot keep the Markup choices: {e}");
         }
@@ -883,10 +890,11 @@ impl MarkupView {
 
     /// Deletes the selected shape (one edit).
     fn delete_selected(&self) -> bool {
+        self.end_drag();
         let Some(id) = self.selected.take() else {
             return false;
         };
-        self.doc.borrow_mut().remove(id);
+        own_step(&mut self.doc.borrow_mut(), |doc| doc.remove(id));
         self.changed();
         true
     }
