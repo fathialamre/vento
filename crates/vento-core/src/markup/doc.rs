@@ -94,10 +94,16 @@ impl Document {
     }
 
     /// Adds a shape on top and returns its id. The style is clamped to its
-    /// allowed ranges.
+    /// allowed ranges and a rectangle is stored normalized.
     pub fn add(&mut self, kind: ShapeKind, style: Style) -> u64 {
         let id = self.next_id;
         self.next_id += 1;
+        let mut kind = kind;
+        if let ShapeKind::Box { rect } | ShapeKind::Circle { rect } | ShapeKind::Blur { rect } =
+            &mut kind
+        {
+            *rect = rect.normalized();
+        }
         self.shapes.push(Shape {
             id,
             kind,
@@ -137,16 +143,21 @@ impl Document {
         self.commit();
     }
 
-    /// Drags one handle of a shape to `to`. `Start` and `End` set that end of
-    /// a line or arrow; `Corner(i)` puts that corner of a box, circle or blur
-    /// at `to` and keeps the opposite corner where it is (the stored
-    /// rectangle may end up with negative sides, see [`Rect`]). `Move` and
-    /// handles the shape does not have do nothing; use [`Document::move_by`]
-    /// to move a whole shape.
-    pub fn drag_handle(&mut self, id: u64, handle: Handle, to: (f32, f32)) {
+    /// Drags one handle of a shape to `to` and returns the handle to use for
+    /// the next move of the same drag. `Start` and `End` set that end of a
+    /// line or arrow. `Corner(i)` puts that corner of a box, circle or blur
+    /// at `to` and keeps the opposite corner where it is; the stored
+    /// rectangle stays normalized, so when the pointer crosses the opposite
+    /// corner the dragged corner becomes a different one (dragging
+    /// `Corner(0)` past the bottom-right returns `Corner(2)`) and callers
+    /// pass the returned handle next time. Other handles come back
+    /// unchanged. `Move`, unknown ids and handles the shape does not have do
+    /// nothing; use [`Document::move_by`] to move a whole shape.
+    pub fn drag_handle(&mut self, id: u64, handle: Handle, to: (f32, f32)) -> Handle {
         let Some(shape) = self.shapes.iter_mut().find(|s| s.id == id) else {
-            return;
+            return handle;
         };
+        let mut moved = handle;
         match (&mut shape.kind, handle) {
             (ShapeKind::Arrow { from, .. } | ShapeKind::Line { from, .. }, Handle::Start) => {
                 *from = to;
@@ -158,39 +169,38 @@ impl Document {
                 ShapeKind::Box { rect } | ShapeKind::Circle { rect } | ShapeKind::Blur { rect },
                 Handle::Corner(i),
             ) if i < 4 => {
-                let o = rect.corner((i + 2) % 4);
-                // Corners 0 and 2 form one diagonal of the stored rectangle,
-                // 1 and 3 the other; build it from the two pinned points.
-                *rect = match i {
-                    0 => Rect {
-                        x: to.0,
-                        y: to.1,
-                        w: o.0 - to.0,
-                        h: o.1 - to.1,
-                    },
-                    1 => Rect {
-                        x: o.0,
-                        y: to.1,
-                        w: to.0 - o.0,
-                        h: o.1 - to.1,
-                    },
-                    2 => Rect {
-                        x: o.0,
-                        y: o.1,
-                        w: to.0 - o.0,
-                        h: to.1 - o.1,
-                    },
-                    _ => Rect {
-                        x: to.0,
-                        y: o.1,
-                        w: o.0 - to.0,
-                        h: to.1 - o.1,
-                    },
+                let r = rect.normalized();
+                let o = r.corner((i + 2) % 4);
+                // Which side of the pinned corner the pointer is on. On a
+                // tie the corner keeps the side it had.
+                let left = match to.0.partial_cmp(&o.0) {
+                    Some(std::cmp::Ordering::Less) => true,
+                    Some(std::cmp::Ordering::Greater) => false,
+                    _ => i == 0 || i == 3,
                 };
+                let top = match to.1.partial_cmp(&o.1) {
+                    Some(std::cmp::Ordering::Less) => true,
+                    Some(std::cmp::Ordering::Greater) => false,
+                    _ => i < 2,
+                };
+                *rect = Rect {
+                    x: to.0,
+                    y: to.1,
+                    w: o.0 - to.0,
+                    h: o.1 - to.1,
+                }
+                .normalized();
+                moved = Handle::Corner(match (left, top) {
+                    (true, true) => 0,
+                    (false, true) => 1,
+                    (false, false) => 2,
+                    (true, false) => 3,
+                });
             }
-            _ => return,
+            _ => return handle,
         }
         self.commit();
+        moved
     }
 
     /// Replaces a shape's style (clamped to its allowed ranges).
@@ -441,8 +451,8 @@ mod tests {
             },
             style(),
         );
-        doc.drag_handle(id, Handle::Corner(2), (50.0, 40.0));
-        doc.drag_handle(id, Handle::Corner(2), (90.0, 80.0));
+        let h = doc.drag_handle(id, Handle::Corner(2), (50.0, 40.0));
+        doc.drag_handle(id, h, (90.0, 80.0));
         doc.end_gesture();
         assert_eq!(doc.edit_count(), 1);
         assert_eq!(
@@ -626,7 +636,7 @@ mod tests {
     }
 
     #[test]
-    fn drag_corner_keeps_the_opposite_corner_even_across_it() {
+    fn drag_corner_keeps_the_opposite_corner_and_the_rect_normalized() {
         let mut doc = Document::new(800, 600);
         let id = doc.add(
             ShapeKind::Circle {
@@ -634,26 +644,94 @@ mod tests {
             },
             style(),
         );
-        doc.drag_handle(id, Handle::Corner(0), (50.0, 60.0));
+        let h = doc.drag_handle(id, Handle::Corner(0), (50.0, 60.0));
+        assert_eq!(h, Handle::Corner(0));
         assert_eq!(
             doc.shapes()[0].kind,
             ShapeKind::Circle {
                 rect: rect(50.0, 60.0, 100.0, 90.0)
             }
         );
-        // Past the opposite corner: the rectangle flips but corner 2 stays put.
-        doc.drag_handle(id, Handle::Corner(0), (200.0, 220.0));
-        assert_eq!(
-            doc.shapes()[0].kind,
-            ShapeKind::Circle {
-                rect: rect(200.0, 220.0, -50.0, -70.0)
-            }
-        );
-        doc.drag_handle(id, Handle::Corner(0), (120.0, 130.0));
+        let h = doc.drag_handle(id, Handle::Corner(0), (120.0, 130.0));
+        assert_eq!(h, Handle::Corner(0));
         assert_eq!(
             doc.shapes()[0].kind,
             ShapeKind::Circle {
                 rect: rect(120.0, 130.0, 30.0, 20.0)
+            }
+        );
+    }
+
+    #[test]
+    fn corner_drag_across_returns_new_handle() {
+        let mut doc = Document::new(800, 600);
+        let id = doc.add(
+            ShapeKind::Box {
+                rect: rect(100.0, 100.0, 50.0, 50.0),
+            },
+            style(),
+        );
+        // Top-left dragged past the bottom-right corner: it becomes corner 2.
+        let h = doc.drag_handle(id, Handle::Corner(0), (200.0, 220.0));
+        assert_eq!(h, Handle::Corner(2));
+        assert_eq!(
+            doc.shapes()[0].kind,
+            ShapeKind::Box {
+                rect: rect(150.0, 150.0, 50.0, 70.0)
+            }
+        );
+        // Continuing with the returned handle keeps pinning (150,150).
+        let h = doc.drag_handle(id, h, (210.0, 100.0));
+        assert_eq!(h, Handle::Corner(1));
+        assert_eq!(
+            doc.shapes()[0].kind,
+            ShapeKind::Box {
+                rect: rect(150.0, 100.0, 60.0, 50.0)
+            }
+        );
+        let h = doc.drag_handle(id, h, (100.0, 100.0));
+        assert_eq!(h, Handle::Corner(0));
+        assert_eq!(
+            doc.shapes()[0].kind,
+            ShapeKind::Box {
+                rect: rect(100.0, 100.0, 50.0, 50.0)
+            }
+        );
+        let h = doc.drag_handle(id, h, (100.0, 400.0));
+        assert_eq!(h, Handle::Corner(3));
+        assert_eq!(
+            doc.shapes()[0].kind,
+            ShapeKind::Box {
+                rect: rect(100.0, 150.0, 50.0, 250.0)
+            }
+        );
+    }
+
+    #[test]
+    fn non_corner_handles_are_returned_unchanged() {
+        let mut doc = Document::new(800, 600);
+        let id = arrow(&mut doc);
+        assert_eq!(doc.drag_handle(id, Handle::End, (5.0, 5.0)), Handle::End);
+        assert_eq!(doc.drag_handle(id, Handle::Move, (5.0, 5.0)), Handle::Move);
+        assert_eq!(
+            doc.drag_handle(99, Handle::Corner(2), (5.0, 5.0)),
+            Handle::Corner(2)
+        );
+    }
+
+    #[test]
+    fn add_normalizes_rects() {
+        let mut doc = Document::new(800, 600);
+        doc.add(
+            ShapeKind::Blur {
+                rect: rect(100.0, 100.0, -40.0, -30.0),
+            },
+            style(),
+        );
+        assert_eq!(
+            doc.shapes()[0].kind,
+            ShapeKind::Blur {
+                rect: rect(60.0, 70.0, 40.0, 30.0)
             }
         );
     }
@@ -665,11 +743,20 @@ mod tests {
             let mut doc = Document::new(800, 600);
             let id = doc.add(ShapeKind::Blur { rect: base }, style());
             let opposite = base.corner((corner + 2) % 4);
-            doc.drag_handle(id, Handle::Corner(corner), (10.0, 20.0));
+            // Stays on its own side of the pinned corner, so no flip.
+            let to = match corner {
+                0 => (10.0, 20.0),
+                1 => (300.0, 20.0),
+                2 => (300.0, 400.0),
+                _ => (10.0, 400.0),
+            };
+            let h = doc.drag_handle(id, Handle::Corner(corner), to);
+            assert_eq!(h, Handle::Corner(corner));
             let ShapeKind::Blur { rect: r } = doc.shapes()[0].kind else {
                 panic!("still a blur");
             };
-            assert_eq!(r.corner(corner), (10.0, 20.0), "corner {corner}");
+            assert!(r.w >= 0.0 && r.h >= 0.0);
+            assert_eq!(r.corner(corner), to, "corner {corner}");
             assert_eq!(r.corner((corner + 2) % 4), opposite, "corner {corner}");
         }
     }

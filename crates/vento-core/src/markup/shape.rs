@@ -57,7 +57,8 @@ impl Brush {
 }
 
 /// An axis-aligned rectangle in picture pixels. `w` and `h` may be negative
-/// while it is being dragged; [`Rect::normalized`] flips them positive.
+/// in raw input (a drag leftwards or upwards); [`Rect::normalized`] flips
+/// them positive, and the document always stores shape rectangles that way.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Rect {
     /// Left edge (of the first corner).
@@ -89,10 +90,10 @@ impl Rect {
         }
     }
 
-    /// Corner `i` of the rectangle as stored: 0 is `(x, y)`, 1 `(x + w, y)`,
-    /// 2 `(x + w, y + h)`, 3 `(x, y + h)`. For a normalized rectangle that
-    /// is top-left, top-right, bottom-right, bottom-left. Other values of
-    /// `i` count as 3.
+    /// Corner `i`: 0 is `(x, y)`, 1 `(x + w, y)`, 2 `(x + w, y + h)`,
+    /// 3 `(x, y + h)`. For a normalized rectangle (what the document
+    /// stores) that is top-left, top-right, bottom-right, bottom-left. Other
+    /// values of `i` count as 3.
     pub fn corner(&self, i: u8) -> (f32, f32) {
         match i {
             0 => (self.x, self.y),
@@ -201,7 +202,8 @@ pub enum Handle {
     Start,
     /// The second end of a line or arrow.
     End,
-    /// Corner of a rectangle or ellipse, numbered as [`Rect::corner`].
+    /// Corner of a rectangle or ellipse: 0 top-left, 1 top-right, 2
+    /// bottom-right, 3 bottom-left of the normalized rectangle.
     Corner(u8),
 }
 
@@ -290,6 +292,7 @@ fn near_polyline(points: &[(f32, f32)], p: (f32, f32), reach: f32) -> bool {
 /// Hit-test a rectangle or the ellipse inscribed in it. A corner within
 /// `tol + half` wins, then the body: the shape grown by `tol + half`.
 fn hit_rect(rect: &Rect, p: (f32, f32), tol: f32, half: f32, ellipse: bool) -> Option<Handle> {
+    let rect = &rect.normalized();
     let reach = tol + half;
     if let Some(i) = (0..4u8).find(|&i| dist(p, rect.corner(i)) <= reach) {
         return Some(Handle::Corner(i));
@@ -456,13 +459,13 @@ mod tests {
     }
 
     #[test]
-    fn dragged_box_corners_follow_the_stored_rect() {
-        // Dragged up and to the left: stored corner 0 is bottom-right.
+    fn unnormalized_box_corners_are_the_visual_corners() {
+        // Stored with negative sides: corners still read TL, TR, BR, BL.
         let s = shape(ShapeKind::Box {
             rect: rect(110.0, 60.0, -100.0, -50.0),
         });
-        assert_eq!(s.hit((110.0, 60.0), 3.0), Some(Handle::Corner(0)));
-        assert_eq!(s.hit((10.0, 10.0), 3.0), Some(Handle::Corner(2)));
+        assert_eq!(s.hit((10.0, 10.0), 3.0), Some(Handle::Corner(0)));
+        assert_eq!(s.hit((110.0, 60.0), 3.0), Some(Handle::Corner(2)));
         assert_eq!(s.hit((60.0, 35.0), 3.0), Some(Handle::Move));
     }
 
