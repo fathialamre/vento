@@ -30,6 +30,27 @@ impl Rgba {
         Some(Rgba::rgb(channel(0)?, channel(2)?, channel(4)?))
     }
 
+    /// Opaque colour from hue (degrees, any value), saturation and
+    /// lightness (both 0..=1, clamped).
+    pub fn from_hsl(h: f32, s: f32, l: f32) -> Rgba {
+        let s = s.clamp(0.0, 1.0);
+        let l = l.clamp(0.0, 1.0);
+        let h = h.rem_euclid(360.0) / 60.0;
+        let c = (1.0 - (2.0 * l - 1.0).abs()) * s;
+        let x = c * (1.0 - (h % 2.0 - 1.0).abs());
+        let m = l - c / 2.0;
+        let (r, g, b) = match h as u32 {
+            0 => (c, x, 0.0),
+            1 => (x, c, 0.0),
+            2 => (0.0, c, x),
+            3 => (0.0, x, c),
+            4 => (x, 0.0, c),
+            _ => (c, 0.0, x),
+        };
+        let byte = |f: f32| ((f + m) * 255.0).round().clamp(0.0, 255.0) as u8;
+        Rgba::rgb(byte(r), byte(g), byte(b))
+    }
+
     /// The colour as lower-case `#rrggbb`; alpha is not part of it.
     pub fn to_hex(&self) -> String {
         format!("#{:02x}{:02x}{:02x}", self.r, self.g, self.b)
@@ -176,6 +197,18 @@ mod tests {
         assert_eq!(Rgba::from_hex("#ff6a1"), None);
         assert_eq!(Rgba::from_hex("#ff6a1ab"), None);
         assert_eq!(Rgba::from_hex("#gg6a1a"), None);
+    }
+
+    #[test]
+    fn hsl_primaries_and_greys() {
+        assert_eq!(Rgba::from_hsl(0.0, 1.0, 0.5), hex("#ff0000"));
+        assert_eq!(Rgba::from_hsl(120.0, 1.0, 0.5), hex("#00ff00"));
+        assert_eq!(Rgba::from_hsl(240.0, 1.0, 0.5), hex("#0000ff"));
+        assert_eq!(Rgba::from_hsl(480.0, 1.0, 0.5), hex("#00ff00"));
+        assert_eq!(Rgba::from_hsl(77.0, 0.0, 1.0), hex("#ffffff"));
+        assert_eq!(Rgba::from_hsl(77.0, 0.9, 0.0), hex("#000000"));
+        // Light orange: hsl(30, 100%, 75%).
+        assert_eq!(Rgba::from_hsl(30.0, 1.0, 0.75), hex("#ffbf80"));
     }
 
     #[test]

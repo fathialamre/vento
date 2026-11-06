@@ -1,7 +1,8 @@
 //! Markup: drawing on a picture. This module holds the platform-free
 //! pieces: the picture type, the reference units, the colour helpers, the
-//! shapes and the document with its undo history.
+//! shapes, the document with its undo history and the backgrounds.
 
+pub mod background;
 pub mod color;
 pub mod doc;
 pub mod shape;

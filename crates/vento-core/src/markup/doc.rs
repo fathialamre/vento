@@ -1,15 +1,20 @@
-//! The document: the shapes on a picture, the crop, and undo history.
+//! The document: the shapes on a picture, the crop, the background, and
+//! undo history.
 
+use super::background::Background;
 use super::shape::{Handle, Rect, Shape, ShapeKind, Style};
 use super::units::unit_px;
 
-/// What undo restores: the shapes and the crop at one moment.
+/// What undo restores: the shapes, the crop and the background at one
+/// moment.
 #[derive(Debug, Clone, PartialEq)]
 struct Snapshot {
     /// All shapes, in draw order.
     shapes: Vec<Shape>,
     /// The crop rectangle, if any.
     crop: Option<Rect>,
+    /// The background behind the picture, if any.
+    background: Option<Background>,
 }
 
 /// The editable state of one markup session.
@@ -23,6 +28,8 @@ pub struct Document {
     shapes: Vec<Shape>,
     /// Current crop, clamped to the picture.
     crop: Option<Rect>,
+    /// Current background, if any.
+    background: Option<Background>,
     /// Every state since the start; `history[cursor]` equals the current one.
     history: Vec<Snapshot>,
     /// Index of the current state in `history`.
@@ -43,9 +50,11 @@ impl Document {
             height: picture_h,
             shapes: Vec::new(),
             crop: None,
+            background: None,
             history: vec![Snapshot {
                 shapes: Vec::new(),
                 crop: None,
+                background: None,
             }],
             cursor: 0,
             next_id: 1,
@@ -64,6 +73,7 @@ impl Document {
         Snapshot {
             shapes: self.shapes.clone(),
             crop: self.crop,
+            background: self.background,
         }
     }
 
@@ -91,6 +101,7 @@ impl Document {
         let snap = self.history[self.cursor].clone();
         self.shapes = snap.shapes;
         self.crop = snap.crop;
+        self.background = snap.background;
     }
 
     /// Adds a shape on top and returns its id. The style is clamped to its
@@ -235,6 +246,18 @@ impl Document {
         self.crop
     }
 
+    /// Sets or clears the background. Padding and corners are held to their
+    /// ranges. Setting what is already set is not an edit.
+    pub fn set_background(&mut self, bg: Option<Background>) {
+        self.background = bg.map(Background::clamped);
+        self.commit();
+    }
+
+    /// The background behind the picture, if any.
+    pub fn background(&self) -> Option<&Background> {
+        self.background.as_ref()
+    }
+
     /// Opens a gesture: until [`Document::end_gesture`], all edits together
     /// make one undo step.
     pub fn begin_gesture(&mut self) {
@@ -311,6 +334,7 @@ impl Document {
 
 #[cfg(test)]
 mod tests {
+    use super::super::background::{Aspect, Preset, Shadow};
     use super::super::color::Rgba;
     use super::super::shape::Brush;
     use super::*;
@@ -560,6 +584,83 @@ mod tests {
         assert_eq!(doc.crop(), None);
         assert!(doc.redo());
         assert_eq!(doc.crop(), Some(rect(10.0, 10.0, 100.0, 100.0)));
+    }
+
+    #[test]
+    fn background_change_is_an_edit() {
+        let mut doc = Document::new(800, 600);
+        assert_eq!(doc.background(), None);
+        doc.set_background(Some(Background::default()));
+        assert_eq!(doc.edit_count(), 1);
+        assert_eq!(doc.background(), Some(&Background::default()));
+        assert!(doc.undo());
+        assert_eq!(doc.background(), None);
+        assert!(doc.redo());
+        assert_eq!(doc.background(), Some(&Background::default()));
+    }
+
+    #[test]
+    fn same_background_is_not_an_edit() {
+        let mut doc = Document::new(800, 600);
+        doc.set_background(None);
+        assert_eq!(doc.edit_count(), 0);
+        doc.set_background(Some(Background::default()));
+        doc.set_background(Some(Background::default()));
+        assert_eq!(doc.edit_count(), 1);
+        doc.set_background(None);
+        assert_eq!(doc.edit_count(), 2);
+    }
+
+    #[test]
+    fn background_steps_undo_one_by_one() {
+        let mut doc = Document::new(800, 600);
+        let first = Background::default();
+        let second = Background {
+            preset: Preset::Ocean,
+            shadow: Shadow::Deep,
+            aspect: Aspect::Square,
+            ..first
+        };
+        doc.set_background(Some(first));
+        doc.set_background(Some(second));
+        assert_eq!(doc.edit_count(), 2);
+        doc.undo();
+        assert_eq!(doc.background(), Some(&first));
+        doc.undo();
+        assert_eq!(doc.background(), None);
+    }
+
+    #[test]
+    fn background_is_clamped() {
+        let mut doc = Document::new(800, 600);
+        doc.set_background(Some(Background {
+            padding: 255,
+            corners: 99,
+            ..Background::default()
+        }));
+        let bg = doc.background().unwrap();
+        assert_eq!((bg.padding, bg.corners), (120, 32));
+        doc.set_background(Some(Background {
+            padding: 0,
+            ..Background::default()
+        }));
+        assert_eq!(doc.background().unwrap().padding, 16);
+    }
+
+    #[test]
+    fn background_and_shapes_share_one_history() {
+        let mut doc = Document::new(800, 600);
+        let id = arrow(&mut doc);
+        doc.set_background(Some(Background::default()));
+        doc.undo();
+        assert_eq!(doc.background(), None);
+        assert_eq!(doc.shapes().len(), 1);
+        doc.undo();
+        assert!(doc.shapes().is_empty());
+        doc.redo();
+        doc.redo();
+        assert_eq!(doc.background(), Some(&Background::default()));
+        assert!(doc.shapes().iter().any(|s| s.id == id));
     }
 
     #[test]
