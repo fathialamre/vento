@@ -2,6 +2,7 @@
 //! file next to the original.
 
 use std::ffi::OsString;
+use std::fs::File;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
@@ -13,6 +14,11 @@ use super::Picture;
 
 /// Encodes `p` as an 8-bit RGBA PNG. The only ancillary chunk is `sRGB`
 /// (perceptual intent): no Exif, text, ICC profile, gamma or chromaticities.
+///
+/// # Panics
+///
+/// When `p.rgba` is not `width * height * 4` bytes, or a side is zero: the
+/// picture then breaks the invariant every `Picture` is made with.
 pub fn encode_png(p: &Picture) -> Vec<u8> {
     let mut out = Vec::new();
     let mut encoder = png::Encoder::new(&mut out, p.width, p.height);
@@ -62,6 +68,18 @@ pub struct Written {
 /// flushed and only then given its final name; nothing existing is replaced
 /// and the partial is removed on any failure.
 pub fn write_png_next_to(original: &Path, png: &[u8]) -> io::Result<Written> {
+    write_via(original, |file| {
+        file.write_all(png)?;
+        durable::sync(file)
+    })
+}
+
+/// [`write_png_next_to`] with the filling of the partial file given as
+/// `write`, so a failing write can be tested.
+fn write_via(
+    original: &Path,
+    write: impl FnOnce(&mut File) -> io::Result<()>,
+) -> io::Result<Written> {
     let dir = match original.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent,
         _ => Path::new("."),
@@ -69,8 +87,7 @@ pub fn write_png_next_to(original: &Path, png: &[u8]) -> io::Result<Written> {
     let name = edited_name(original);
     let (partial, mut file) = claim_partial_file(dir, &name)?;
     let mut partial = Partial::new(partial);
-    file.write_all(png)?;
-    durable::sync(&file)?;
+    write(&mut file)?;
     drop(file);
     let output = place_partial(&partial.path, dir, &name, false)?;
     partial.published = true;
@@ -168,6 +185,30 @@ mod tests {
             .map(|e| e.unwrap().file_name())
             .collect();
         assert_eq!(names, vec![OsString::from("shot.jpg")]);
+    }
+
+    /// The names in `dir`, hidden ones included, sorted.
+    fn listing(dir: &Path) -> Vec<OsString> {
+        let mut names: Vec<_> = fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn failed_write_leaves_no_partial() {
+        let dir = tempfile::tempdir().unwrap();
+        let original = dir.path().join("shot.jpg");
+        fs::write(&original, b"x").unwrap();
+        let before = listing(dir.path());
+        let result = write_via(&original, |file| {
+            file.write_all(b"some bytes")?;
+            Err(io::Error::other("disk full"))
+        });
+        assert!(result.is_err());
+        assert_eq!(listing(dir.path()), before);
     }
 
     #[test]
