@@ -32,11 +32,13 @@ use crate::wheel::WheelDrop;
 
 mod archive;
 mod convert;
+mod markup;
 mod pdf;
 mod rename;
 mod share;
 
 use archive::archive_undo_toast_text;
+pub use markup::MarkupDone;
 pub use pdf::{PdfDone, pdf_open_notice, pdf_open_toast_text, pdf_toast_text};
 pub use rename::RenameDone;
 
@@ -290,6 +292,8 @@ pub enum UndoKind {
     Pdf,
     /// The last Rename (the names it changed).
     Rename,
+    /// The last Markup save (the copy it wrote next to the original).
+    Markup,
 }
 
 impl UndoKind {
@@ -302,6 +306,7 @@ impl UndoKind {
             UndoKind::Convert => ActionId::Convert,
             UndoKind::Pdf => ActionId::Pdf,
             UndoKind::Rename => ActionId::Rename,
+            UndoKind::Markup => ActionId::Markup,
         }
     }
 }
@@ -315,14 +320,18 @@ pub fn undo_menu_text(kind: Option<UndoKind>) -> String {
         Some(UndoKind::Convert) => tr("Undo last convert"),
         Some(UndoKind::Pdf) => tr("Undo last PDF"),
         Some(UndoKind::Rename) => tr("Undo last rename"),
+        Some(UndoKind::Markup) => tr("Undo last markup"),
         Some(UndoKind::Move) | None => tr("Undo last move"),
     }
 }
 
-/// Whether undoing `kind` trashes files the job made (Archive, Convert, PDF),
-/// as opposed to removing the copies of a Copy to.
+/// Whether undoing `kind` trashes files the job made (Archive, Convert, PDF,
+/// Markup), as opposed to removing the copies of a Copy to.
 fn undoes_outputs(kind: UndoKind) -> bool {
-    matches!(kind, UndoKind::Archive | UndoKind::Convert | UndoKind::Pdf)
+    matches!(
+        kind,
+        UndoKind::Archive | UndoKind::Convert | UndoKind::Pdf | UndoKind::Markup
+    )
 }
 
 /// Callback told which undo, if any, is available.
@@ -475,6 +484,9 @@ enum LastOp {
     Pdf(CopyRecord),
     /// The names a Rename changed, put back by name.
     Rename(RenameRecord),
+    /// The copy a Markup save wrote next to the original, undone like a
+    /// Convert.
+    Markup(CopyRecord),
 }
 
 impl LastOp {
@@ -486,6 +498,7 @@ impl LastOp {
             LastOp::Convert(_) => UndoKind::Convert,
             LastOp::Pdf(_) => UndoKind::Pdf,
             LastOp::Rename(_) => UndoKind::Rename,
+            LastOp::Markup(_) => UndoKind::Markup,
         }
     }
 }
@@ -513,6 +526,20 @@ struct CopyUndoChecked {
     to_trash: Vec<PathBuf>,
 }
 
+/// The worker's half of undoing a copy: which copies in `record` are still
+/// exactly as vento made them, to be trashed on the main thread.
+fn check_copies(record: &CopyRecord) -> CopyUndoChecked {
+    let to_trash = RefCell::new(Vec::new());
+    let outcome = undo_copies(record, |copy| {
+        to_trash.borrow_mut().push(copy.to_path_buf());
+        Ok::<(), String>(())
+    });
+    CopyUndoChecked {
+        outcome,
+        to_trash: to_trash.into_inner(),
+    }
+}
+
 /// Performs wheel actions and reports their outcome.
 pub struct Executor {
     platform: Rc<dyn Platform>,
@@ -524,8 +551,8 @@ pub struct Executor {
     last_serial: Cell<u64>,
     /// Folders recently moved or copied to; saved after each addition.
     recent: Rc<RefCell<RecentDestinations>>,
-    /// Whether a move, copy, archive, convert, PDF write, rename or undo is
-    /// running on a worker thread.
+    /// Whether a move, copy, archive, convert, PDF write, Markup save, rename
+    /// or undo is running on a worker thread.
     busy: Cell<bool>,
     /// That job, until its result is handled on the main thread.
     running: RefCell<Option<RunningJob>>,
@@ -544,6 +571,8 @@ pub struct Executor {
     pdf_done: RefCell<Option<pdf::PdfDone>>,
     /// Told how the running Rename ended, as `pdf_done` for a PDF job.
     rename_done: RefCell<Option<RenameDone>>,
+    /// Told how the running Markup save ended, as `pdf_done` for a PDF job.
+    markup_done: RefCell<Option<MarkupDone>>,
     this: Weak<Self>,
 }
 
@@ -575,6 +604,7 @@ impl Executor {
             on_undo_changed: RefCell::new(Vec::new()),
             pdf_done: RefCell::new(None),
             rename_done: RefCell::new(None),
+            markup_done: RefCell::new(None),
             this: this.clone(),
         });
         MAIN_EXECUTOR.with(|slot| *slot.borrow_mut() = Rc::downgrade(&executor));
@@ -707,6 +737,7 @@ impl Executor {
             LastOp::Convert(record) => self.undo_copy(record, UndoKind::Convert, at),
             LastOp::Pdf(record) => self.undo_copy(record, UndoKind::Pdf, at),
             LastOp::Rename(record) => self.undo_rename(record, at),
+            LastOp::Markup(record) => self.undo_copy(record, UndoKind::Markup, at),
         }
         true
     }
@@ -758,11 +789,11 @@ impl Executor {
             .notify(result_notice(ActionId::Move, undo_toast_text(&outcome)), at);
     }
 
-    /// Undoes a Copy to, an Archive, a Convert or a PDF write (`kind`), in
-    /// two steps. The worker finds the items that are still exactly as vento
-    /// made them (the platform is not `Send`, so it cannot trash from there);
-    /// the main thread then trashes just those. Nothing else is re-checked in
-    /// between.
+    /// Undoes a Copy to, an Archive, a Convert, a PDF write or a Markup save
+    /// (`kind`), in two steps. The worker finds the items that are still
+    /// exactly as vento made them (the platform is not `Send`, so it cannot
+    /// trash from there); the main thread then trashes just those. Nothing
+    /// else is re-checked in between.
     fn undo_copy(&self, record: CopyRecord, kind: UndoKind, at: Point) {
         let (text, action) = if undoes_outputs(kind) {
             let outputs: Vec<&Path> = record.copies.iter().map(|(_, o, _)| o.as_path()).collect();
@@ -770,6 +801,7 @@ impl Executor {
             let action = match kind {
                 UndoKind::Archive => ActionId::Archive,
                 UndoKind::Pdf => ActionId::Pdf,
+                UndoKind::Markup => ActionId::Markup,
                 _ => ActionId::Convert,
             };
             (text, action)
@@ -780,17 +812,7 @@ impl Executor {
         let job = self.announce_job(action, text, at);
         self.spawn_file_job(
             action,
-            move || {
-                let to_trash = RefCell::new(Vec::new());
-                let outcome = undo_copies(&record, |copy| {
-                    to_trash.borrow_mut().push(copy.to_path_buf());
-                    Ok::<(), String>(())
-                });
-                CopyUndoChecked {
-                    outcome,
-                    to_trash: to_trash.into_inner(),
-                }
-            },
+            move || check_copies(&record),
             move |executor, checked| executor.copy_undo_finished(checked, kind, at),
             None,
             Some(job),
@@ -852,9 +874,9 @@ impl Executor {
         self.last.borrow().as_ref().map(|last| last.op.kind())
     }
 
-    /// Whether a move, copy, archive, convert, PDF write, rename or undo is
-    /// running, which quitting would cancel, and which the Rename window
-    /// checks before it waits for its rename.
+    /// Whether a move, copy, archive, convert, PDF write, Markup save, rename
+    /// or undo is running, which quitting would cancel, and which the Rename
+    /// window checks before it waits for its rename.
     pub fn is_busy(&self) -> bool {
         self.busy.get()
     }
@@ -1217,6 +1239,7 @@ mod tests {
         assert_eq!(undo_menu_text(Some(UndoKind::Convert)), "Undo last convert");
         assert_eq!(undo_menu_text(Some(UndoKind::Pdf)), "Undo last PDF");
         assert_eq!(undo_menu_text(Some(UndoKind::Rename)), "Undo last rename");
+        assert_eq!(undo_menu_text(Some(UndoKind::Markup)), "Undo last markup");
         assert_eq!(undo_menu_text(None), "Undo last move");
     }
     use std::io;
@@ -1852,6 +1875,7 @@ mod tests {
         assert_eq!(UndoKind::Convert.action(), ActionId::Convert);
         assert_eq!(UndoKind::Pdf.action(), ActionId::Pdf);
         assert_eq!(UndoKind::Rename.action(), ActionId::Rename);
+        assert_eq!(UndoKind::Markup.action(), ActionId::Markup);
     }
 
     #[test]

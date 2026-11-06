@@ -17,7 +17,7 @@ use super::{Drag, MIN_CROP, MarkupView};
 impl MarkupView {
     /// The left button went down at `p` (points in the picture area).
     pub(super) fn pointer_down(&self, p: (f32, f32)) {
-        if self.sheet.get() || self.closed.get() {
+        if self.held() || self.closed.get() {
             return;
         }
         // A drag whose release never came (the window lost the pointer)

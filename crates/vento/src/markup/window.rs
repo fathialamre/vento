@@ -20,13 +20,14 @@
 //! The colour popover (popup 2, in `window/colour.rs`) sets a colour through
 //! [`MarkupView::set_colour`]. The Background panel (`window/background.rs`)
 //! opens from `background-clicked` (`bg-panel`) at the end side of the
-//! picture. For the later tasks: the Save menu is popup 3, opened by
-//! [`MarkupView::open_save_menu`].
+//! picture. The Save menu is popup 3, opened by
+//! [`MarkupView::open_save_menu`]; its three choices are in `window/save.rs`.
 
 mod background;
 mod close;
 mod colour;
 mod draw;
+mod save;
 
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
@@ -63,6 +64,7 @@ use crate::exec::Executor;
 use crate::pocket::PocketController;
 use crate::settings_hub::SettingsHub;
 use crate::settings_window::centred_on;
+use crate::toast::Toaster;
 use crate::ui::{MarkupBox, MarkupHandle, MarkupWindow, Theme};
 
 /// The font text labels are drawn in, the same file the windows use.
@@ -90,12 +92,13 @@ pub struct ViewCtx {
     pub platform: Rc<dyn Platform>,
     /// Keeps the remembered tool, brush, colour and width.
     pub settings: Rc<SettingsHub>,
-    /// Saving next to the original (Task 13) runs through it.
-    #[expect(dead_code, reason = "the save flows use it")]
+    /// Saving next to the original runs through it.
     pub executor: Rc<Executor>,
-    /// Add to Pocket (Task 13) puts the picture there.
-    #[expect(dead_code, reason = "the save flows use it")]
+    /// Add to Pocket puts the picture there; a copy saved next to the
+    /// original is marked there as vento's own.
     pub pocket: Rc<PocketController>,
+    /// Says why a save failed.
+    pub toaster: Rc<Toaster>,
     /// Told the view's id once its window has closed; the controller then
     /// drops the view.
     pub closed: Rc<dyn Fn(u64)>,
@@ -138,6 +141,8 @@ struct Fit {
 pub struct MarkupView {
     id: u64,
     window: MarkupWindow,
+    /// The original picture's file, which is never written to.
+    path: PathBuf,
     /// The picture's file name, for the title.
     name: String,
     /// The original picture's size in pixels.
@@ -175,6 +180,12 @@ pub struct MarkupView {
     /// The closing question shows, and who waits for its answer.
     sheet: Cell<bool>,
     answer: RefCell<Option<Answered>>,
+    /// A save runs: the picture cannot be edited and the window closes
+    /// only once it has ended.
+    saving: Cell<bool>,
+    /// The window was asked to close while a save ran: the question (or
+    /// the close) follows when the save has ended.
+    close_pending: Cell<bool>,
     resize_timer: Timer,
     closed: Cell<bool>,
     ctx: ViewCtx,
@@ -206,6 +217,7 @@ impl MarkupView {
         let view = Rc::new_cyclic(|this| MarkupView {
             id,
             window,
+            path,
             name,
             size,
             unit: unit_px(size.0.max(size.1)),
@@ -234,6 +246,8 @@ impl MarkupView {
             place: Cell::new(None),
             sheet: Cell::new(false),
             answer: RefCell::new(None),
+            saving: Cell::new(false),
+            close_pending: Cell::new(false),
             resize_timer: Timer::default(),
             closed: Cell::new(false),
             ctx,
@@ -298,6 +312,8 @@ impl MarkupView {
     /// language change.
     fn retext(&self) {
         self.window.set_heading(title_text(&self.name).into());
+        self.window
+            .set_next_detail(save::next_to_detail(&self.path).into());
         self.refresh_meta();
     }
 
@@ -384,6 +400,7 @@ impl MarkupView {
             let with = with.clone();
             window.on_save_clicked(move || with(&|v| v.open_save_menu()));
         }
+        self.connect_save();
         {
             let with = with.clone();
             window.on_popup_dismissed(move || with(&|v| v.window.set_popup(0)));
@@ -719,7 +736,7 @@ impl MarkupView {
     /// Picks `tool` from the toolbar or a key. Brush when it is already the
     /// tool opens the brushes menu.
     fn pick_tool(&self, tool: Tool) {
-        if self.sheet.get() {
+        if self.held() {
             return;
         }
         if tool == Tool::Brush && self.tool.get() == Tool::Brush {
@@ -858,7 +875,7 @@ impl MarkupView {
 
     /// Undo (`back`) or redo, then the crop rectangle follows the crop.
     fn step_history(&self, back: bool) {
-        if self.sheet.get() {
+        if self.held() {
             return;
         }
         self.end_drag();
@@ -876,14 +893,19 @@ impl MarkupView {
         self.changed();
     }
 
-    /// Opens the Save menu (popup 3).
+    /// Opens the Save menu (popup 3), or closes it when it is open. Not
+    /// while a save runs.
     pub fn open_save_menu(&self) {
-        if self.sheet.get() {
+        if self.held() {
             return;
         }
         self.commit_text();
         self.end_drag();
         let open = self.window.get_popup() == 3;
+        if !open {
+            // What a failed save said is old news once the menu opens anew.
+            self.window.set_save_error("".into());
+        }
         self.window.set_popup(if open { 0 } else { 3 });
     }
 
@@ -909,6 +931,14 @@ impl MarkupView {
         if self.sheet.get() {
             if escape {
                 self.sheet_keep();
+            }
+            return true;
+        }
+        if self.saving.get() {
+            // Nothing changes the picture while it is saved; ⌘W closes once
+            // the save has ended.
+            if command && c.eq_ignore_ascii_case(&'w') {
+                self.request_close();
             }
             return true;
         }

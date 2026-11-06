@@ -80,8 +80,7 @@ fn main() -> Result<(), slint::PlatformError> {
     use vento_core::update::changelog::{bundled_notes, digest};
     use vento_core::welcome;
 
-    /// How long the island stays open to confirm an add from the wheel.
-    const POCKET_CONFIRM: Duration = Duration::from_millis(1500);
+    use pocket::POCKET_CONFIRM;
 
     // Warnings show without RUST_LOG: they are what explains a failure
     // after the fact (a hold Keep Awake could not release, say).

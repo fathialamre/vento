@@ -8,6 +8,9 @@
 //! point says why it could not. The controller keeps the open views and
 //! drops each one, with its window and pictures, on the next turn of the
 //! event loop after its window has closed.
+//!
+//! A window saves to the Pocket or as a new file next to the original (its
+//! Save menu); a save's result finds its window again here, by id.
 
 mod logic;
 mod wheel_img;
@@ -151,6 +154,7 @@ impl MarkupController {
             settings: self.settings.clone(),
             executor: self.executor.clone(),
             pocket: self.pocket.clone(),
+            toaster: self.toaster.clone(),
             closed: Rc::new(move |id| {
                 if let Some(controller) = this.upgrade() {
                     controller.closed(id);
@@ -191,6 +195,16 @@ impl MarkupController {
                 controller.platform.deactivate_app();
             }
         });
+    }
+
+    /// The open view `id`, if it is still open: a save's result finds its
+    /// window here.
+    fn view(&self, id: u64) -> Option<Rc<MarkupView>> {
+        self.views
+            .borrow()
+            .iter()
+            .find(|view| view.id() == id && !view.is_closed())
+            .cloned()
     }
 
     /// Whether any Markup window is open.

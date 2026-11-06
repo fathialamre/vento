@@ -251,7 +251,7 @@ impl MarkupView {
     /// The Background button: opens the panel (the first time in a window
     /// with the background turned on) or closes it.
     fn background_clicked(&self) {
-        if self.sheet.get() {
+        if self.held() {
             return;
         }
         self.commit_text();

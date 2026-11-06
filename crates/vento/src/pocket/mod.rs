@@ -109,6 +109,9 @@ const SHRINK_DELAY: Duration = Duration::from_millis(280);
 /// How long the island in the corner by the clock stays open after a drop
 /// on its drop box, to show what came in.
 const DROP_CONFIRM: Duration = Duration::from_millis(1500);
+/// How long the island stays open to confirm an add from the wheel or from
+/// Markup.
+pub const POCKET_CONFIRM: Duration = Duration::from_millis(1500);
 /// How long the island offers Undo after a clear or an x.
 const UNDO_LIFETIME: Duration = Duration::from_secs(5);
 /// How often the Undo ring is redrawn while it counts down in sight.
@@ -2542,10 +2545,6 @@ impl PocketController {
     /// Adds a PNG picture from `bytes`, as dropping it on the island would,
     /// and keeps the island open for `pin_open_for` to show it. A picture
     /// the Pocket already saved is skipped silently.
-    #[expect(
-        dead_code,
-        reason = "the Markup editor calls this from its save (Task 13)"
-    )]
     pub fn add_png(&self, bytes: Vec<u8>, pin_open_for: Duration) {
         self.add_dropped(Dropped::Image { bytes, ext: "png" });
         self.pin_until.set(Some(Instant::now() + pin_open_for));
@@ -2553,11 +2552,8 @@ impl PocketController {
 
     /// The files vento wrote itself lately. Mark a file written into the
     /// screenshot folder here, so it is listed but raises no new-screenshot
-    /// card.
-    #[expect(
-        dead_code,
-        reason = "the Markup editor calls this from its save (Task 13)"
-    )]
+    /// card: on the main thread, as soon as the write has returned, by the
+    /// path as written and by its canonical form when that differs.
     pub fn own_writes(&self) -> Rc<RefCell<OwnWrites>> {
         self.own_writes.clone()
     }

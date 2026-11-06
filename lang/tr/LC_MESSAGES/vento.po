@@ -7,7 +7,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: crates/vento/src/exec.rs:75
+#: crates/vento/src/exec.rs:77
 msgid " · "
 msgstr " · "
 
@@ -61,6 +61,10 @@ msgstr "3. Çarktaki herhangi bir eylemin üzerinde bırakın."
 msgid "; "
 msgstr "; "
 
+#: crates/vento/src/markup/window/save.rs:99
+msgid "A new copy in {folder}; the original stays as it is"
+msgstr "{folder} içinde yeni bir kopya; orijinal olduğu gibi kalır"
+
 #: crates/vento/ui/settings_pages.slint:1351
 msgid "A place for each screen"
 msgstr "Her ekran için bir yer"
@@ -101,7 +105,7 @@ msgstr "Klasör ekle…"
 msgid "Add to Notes"
 msgstr "Notlar'a ekle"
 
-#: crates/vento/ui/pocket.slint:890
+#: crates/vento/ui/markup.slint:1141
 msgid "Add to Pocket"
 msgstr "Cebe ekle"
 
@@ -177,7 +181,7 @@ msgstr "Ses"
 msgid "Automatic (system language)"
 msgstr "Otomatik (sistem dili)"
 
-#: crates/vento/src/main.rs:473
+#: crates/vento/src/main.rs:472
 msgid "Awake ends in 5 min"
 msgstr "Uyanık Tut 5 dk içinde bitiyor"
 
@@ -213,7 +217,7 @@ msgstr "Geri"
 msgid "Back to kinds"
 msgstr "Türlere dön"
 
-#: crates/vento/ui/markup.slint:632
+#: crates/vento/ui/markup.slint:726
 msgid "Background"
 msgstr "Arka plan"
 
@@ -237,7 +241,7 @@ msgstr "Parlaklık"
 msgid "Bring back anything you copied earlier"
 msgstr "Daha önce kopyaladığınız her şeyi geri getirin"
 
-#: crates/vento/ui/markup.slint:475
+#: crates/vento/ui/markup.slint:569
 msgid "Brushes"
 msgstr "Fırçalar"
 
@@ -245,7 +249,7 @@ msgstr "Fırçalar"
 msgid "Builds every name from parts"
 msgstr "Her adı parçalardan oluşturur"
 
-#: crates/vento/src/exec.rs:333
+#: crates/vento/src/exec.rs:342
 msgid "Busy — still working"
 msgstr "Meşgul — hâlâ çalışıyor"
 
@@ -280,6 +284,10 @@ msgstr "Nokta veya boşlukla bitemez"
 #: crates/vento/src/updater/error.rs:37
 msgid "Can't replace Vento in {folder}"
 msgstr "{folder} klasöründeki Vento değiştirilemiyor"
+
+#: crates/vento/src/markup/window/save.rs:258
+msgid "Can't save in this folder"
+msgstr "Bu klasöre kaydedilemiyor"
 
 #: crates/vento/src/notice.rs:42
 msgid "Cancel"
@@ -405,11 +413,15 @@ msgstr "Pano geçmişi"
 msgid "Clipboard shortcut"
 msgstr "Pano kısayolu"
 
+#: crates/vento/ui/markup.slint:1173
+msgid "Close and leave the original as it was"
+msgstr "Kapat ve orijinali olduğu gibi bırak"
+
 #: crates/vento/ui/pocket.slint:462
 msgid "Close preview"
 msgstr "Önizlemeyi kapat"
 
-#: crates/vento/ui/markup.slint:46
+#: crates/vento/ui/markup.slint:47
 msgid "Colour"
 msgstr "Renk"
 
@@ -481,7 +493,7 @@ msgstr "Dönüştürülüyor"
 msgid "Converting {name}…"
 msgstr "{name} dönüştürülüyor…"
 
-#: crates/vento/src/exec.rs:383
+#: crates/vento/src/exec.rs:392
 msgid "Copied"
 msgstr "Kopyalandı"
 
@@ -489,7 +501,7 @@ msgstr "Kopyalandı"
 msgid "Copied text"
 msgstr "Metin kopyalandı"
 
-#: crates/vento/src/exec.rs:118
+#: crates/vento/src/exec.rs:120
 msgid "Copied {n} item to {dest}"
 msgid_plural "Copied {n} items to {dest}"
 msgstr[0] "{n} öğe {dest} konumuna kopyalandı"
@@ -539,7 +551,7 @@ msgstr "Ekranın herhangi bir yerindeki metni kopyalayın"
 msgid "Copy to"
 msgstr "Şuraya kopyala"
 
-#: crates/vento/src/exec.rs:217
+#: crates/vento/src/exec.rs:219
 msgid "Copying {n} item…"
 msgid_plural "Copying {n} items…"
 msgstr[0] "{n} öğe kopyalanıyor…"
@@ -549,11 +561,11 @@ msgstr[1] "{n} öğe kopyalanıyor…"
 msgid "Corners"
 msgstr "Köşeler"
 
-#: crates/vento/src/exec.rs:240
+#: crates/vento/src/exec.rs:242
 msgid "Couldn't add to Pocket: {reason}"
 msgstr "Cebe eklenemedi: {reason}"
 
-#: crates/vento/src/exec.rs:246
+#: crates/vento/src/exec.rs:248
 msgid "Couldn't archive: {reason}"
 msgstr "Arşivlenemedi: {reason}"
 
@@ -575,19 +587,19 @@ msgid_plural "Couldn't convert {n} images: {reason}"
 msgstr[0] "{n} görüntü dönüştürülemedi: {reason}"
 msgstr[1] "{n} görüntü dönüştürülemedi: {reason}"
 
-#: crates/vento/src/exec.rs:248
+#: crates/vento/src/exec.rs:250
 msgid "Couldn't convert: {reason}"
 msgstr "Dönüştürülemedi: {reason}"
 
-#: crates/vento/src/exec.rs:243
+#: crates/vento/src/exec.rs:245
 msgid "Couldn't copy the path: {reason}"
 msgstr "Yol kopyalanamadı: {reason}"
 
-#: crates/vento/src/exec.rs:245
+#: crates/vento/src/exec.rs:247
 msgid "Couldn't copy to the folder: {reason}"
 msgstr "Klasöre kopyalanamadı: {reason}"
 
-#: crates/vento/src/exec.rs:241
+#: crates/vento/src/exec.rs:243
 msgid "Couldn't copy: {reason}"
 msgstr "Kopyalanamadı: {reason}"
 
@@ -601,23 +613,23 @@ msgid_plural "Couldn't extract {n} archives: {reason}"
 msgstr[0] "{n} arşiv çıkarılamadı: {reason}"
 msgstr[1] "{n} arşiv çıkarılamadı: {reason}"
 
-#: crates/vento/src/exec.rs:242
+#: crates/vento/src/exec.rs:244
 msgid "Couldn't move: {reason}"
 msgstr "Taşınamadı: {reason}"
 
-#: crates/vento/src/exec.rs:249
+#: crates/vento/src/exec.rs:251
 msgid "Couldn't open the PDF: {reason}"
 msgstr "PDF açılamadı: {reason}"
 
-#: crates/vento/src/exec.rs:252
+#: crates/vento/src/exec.rs:254
 msgid "Couldn't open the picture: {reason}"
 msgstr "Görüntü açılamadı: {reason}"
 
-#: crates/vento/src/exec.rs:244
+#: crates/vento/src/exec.rs:246
 msgid "Couldn't open the terminal: {reason}"
 msgstr "Terminal açılamadı: {reason}"
 
-#: crates/vento/src/pocket/mod.rs:156
+#: crates/vento/src/pocket/mod.rs:159
 msgid "Couldn't open: {reason}"
 msgstr "Açılamadı: {reason}"
 
@@ -649,7 +661,7 @@ msgstr "{name} yeniden adlandırılamadı: {reason}. Hiçbir şey değişmedi."
 msgid "Couldn't rename {name}: {reason}. These items could not be put back:"
 msgstr "{name} yeniden adlandırılamadı: {reason}. Şu öğeler geri alınamadı:"
 
-#: crates/vento/src/exec.rs:251
+#: crates/vento/src/exec.rs:253
 msgid "Couldn't rename: {reason}"
 msgstr "Yeniden adlandırılamadı: {reason}"
 
@@ -661,13 +673,17 @@ msgstr "Vento değiştirilemedi"
 msgid "Couldn't save settings: {error}"
 msgstr "Ayarlar kaydedilemedi: {error}"
 
-#: crates/vento/src/pocket/mod.rs:2964
+#: crates/vento/src/pocket/mod.rs:2960
 msgid "Couldn't save the Pocket: {error}"
 msgstr "Cep kaydedilemedi: {error}"
 
 #: crates/vento/src/updater/net.rs:77
 msgid "Couldn't save the download"
 msgstr "İndirilen dosya kaydedilemedi"
+
+#: crates/vento/src/markup/window/save.rs:83
+msgid "Couldn't save the picture"
+msgstr "Görüntü kaydedilemedi"
 
 #: crates/vento/src/exec/pdf.rs:33
 msgid "Couldn't save: {reason}"
@@ -677,11 +693,11 @@ msgstr "Kaydedilemedi: {reason}"
 msgid "Couldn't share with {target}: {reason}"
 msgstr "{target} ile paylaşılamadı: {reason}"
 
-#: crates/vento/src/exec.rs:250
+#: crates/vento/src/exec.rs:252
 msgid "Couldn't share: {reason}"
 msgstr "Paylaşılamadı: {reason}"
 
-#: crates/vento/src/exec.rs:247
+#: crates/vento/src/exec.rs:249
 msgid "Couldn't show info: {reason}"
 msgstr "Bilgi gösterilemedi: {reason}"
 
@@ -729,11 +745,15 @@ msgstr "Basamak"
 msgid "Dims the screen so you can pick the text to copy"
 msgstr "Kopyalanacak metni seçebilmeniz için ekranı karartır"
 
-#: crates/vento/ui/markup.slint:1080
+#: crates/vento/ui/markup.slint:1255
 msgid "Discard"
 msgstr "Vazgeç"
 
-#: crates/vento/ui/markup.slint:1054
+#: crates/vento/ui/markup.slint:1172
+msgid "Discard edits"
+msgstr "Düzenlemeleri at"
+
+#: crates/vento/ui/markup.slint:1229
 msgid "Discard edits?"
 msgstr "Düzenlemeler atılsın mı?"
 
@@ -745,7 +765,7 @@ msgstr "Belgeler"
 msgid "Done"
 msgstr "Bitti"
 
-#: crates/vento/src/main.rs:683
+#: crates/vento/src/main.rs:682
 msgid "Downloading {v}…"
 msgstr "{v} indiriliyor…"
 
@@ -957,11 +977,11 @@ msgstr "Hex"
 msgid "Hide files"
 msgstr "Dosyaları gizle"
 
-#: crates/vento/ui/markup.slint:395
+#: crates/vento/ui/markup.slint:489
 msgid "Highlighter"
 msgstr "Fosforlu kalem"
 
-#: crates/vento/src/exec.rs:343
+#: crates/vento/src/exec.rs:352
 msgid "Hold on Convert to pick a format"
 msgstr "Biçim seçmek için Dönüştür'ün üzerinde bekleyin"
 
@@ -1077,13 +1097,17 @@ msgstr "Vento'yu güncel tutun"
 msgid "Keep a copy"
 msgstr "Kopyasını sakla"
 
-#: crates/vento/ui/markup.slint:1074
+#: crates/vento/ui/markup.slint:1249
 msgid "Keep editing"
 msgstr "Düzenlemeye devam et"
 
 #: crates/vento/src/whats_new_window/mod.rs:485
 msgid "Keep files at hand while you move between apps"
 msgstr "Uygulamalar arasında gezinirken dosyaları elinizin altında tutun"
+
+#: crates/vento/ui/markup.slint:1152
+msgid "Keep it on the island, ready to drag anywhere"
+msgstr "Adada dursun, her yere sürüklemeye hazır"
 
 #: crates/vento/ui/welcome.slint:1081
 msgid "Keeps the last 50 things you copy. Open it with {}."
@@ -1157,7 +1181,7 @@ msgstr "Açık"
 msgid "Light, dark, or as your system is set"
 msgstr "Açık, koyu ya da sistem ayarınıza göre"
 
-#: crates/vento/ui/markup.slint:584
+#: crates/vento/ui/markup.slint:678
 msgid "Line width"
 msgstr "Çizgi kalınlığı"
 
@@ -1193,7 +1217,7 @@ msgstr "MB"
 msgid "Mail"
 msgstr "Mail"
 
-#: crates/vento/ui/markup.slint:394
+#: crates/vento/ui/markup.slint:488
 msgid "Marker"
 msgstr "Keçeli kalem"
 
@@ -1283,23 +1307,23 @@ msgid_plural "Moved {n} items to the Trash"
 msgstr[0] "{n} öğe Çöp Sepeti'ne taşındı"
 msgstr[1] "{n} öğe Çöp Sepeti'ne taşındı"
 
-#: crates/vento/src/exec.rs:105
+#: crates/vento/src/exec.rs:107
 msgid "Moved {n} item to {dest}"
 msgid_plural "Moved {n} items to {dest}"
 msgstr[0] "{n} öğe {dest} konumuna taşındı"
 msgstr[1] "{n} öğe {dest} konumuna taşındı"
 
-#: crates/vento/src/exec.rs:227
+#: crates/vento/src/exec.rs:229
 msgid "Moving {name} to the Trash…"
 msgstr "{name} Çöp Sepeti'ne taşınıyor…"
 
-#: crates/vento/src/exec.rs:228
+#: crates/vento/src/exec.rs:230
 msgid "Moving {n} item to the Trash…"
 msgid_plural "Moving {n} items to the Trash…"
 msgstr[0] "{n} öğe Çöp Sepeti'ne taşınıyor…"
 msgstr[1] "{n} öğe Çöp Sepeti'ne taşınıyor…"
 
-#: crates/vento/src/exec.rs:216
+#: crates/vento/src/exec.rs:218
 msgid "Moving {n} item…"
 msgid_plural "Moving {n} items…"
 msgstr[0] "{n} öğe taşınıyor…"
@@ -1317,7 +1341,7 @@ msgstr "Ad boş olamaz"
 msgid "Name is too long"
 msgstr "Ad çok uzun"
 
-#: crates/vento/ui/markup.slint:397
+#: crates/vento/ui/markup.slint:491
 msgid "Neon"
 msgstr "Neon"
 
@@ -1333,7 +1357,7 @@ msgstr "Yeni uzantı"
 msgid "New time"
 msgstr "Yeni süre"
 
-#: crates/vento/src/main.rs:1233
+#: crates/vento/src/main.rs:1232
 msgid "New: try the Virtual island in Settings › Island"
 msgstr "Yeni: Sanal adayı Ayarlar › Ada bölümünde deneyin"
 
@@ -1385,7 +1409,7 @@ msgstr "Notlar"
 msgid "Notes can't take a folder together with files. Drop the folder on its own, or zip it with Archive first."
 msgstr "Notlar bir klasörü dosyalarla birlikte alamaz. Klasörü tek başına bırakın ya da önce Arşivle ile sıkıştırın."
 
-#: crates/vento/src/exec.rs:138
+#: crates/vento/src/exec.rs:140
 msgid "Nothing left to remove"
 msgstr "Kaldırılacak bir şey kalmadı"
 
@@ -1401,11 +1425,11 @@ msgstr "Hiçbir şey seçilmedi"
 msgid "Nothing to convert: already {format}"
 msgstr "Dönüştürülecek bir şey yok: zaten {format}"
 
-#: crates/vento/src/exec.rs:973
+#: crates/vento/src/exec.rs:995
 msgid "Nothing to copy"
 msgstr "Kopyalanacak bir şey yok"
 
-#: crates/vento/src/exec.rs:938
+#: crates/vento/src/exec.rs:960
 msgid "Nothing to move"
 msgstr "Taşınacak bir şey yok"
 
@@ -1489,7 +1513,7 @@ msgstr "Ekran görüntülerini aç"
 msgid "Open settings file"
 msgstr "Ayarlar dosyasını aç"
 
-#: crates/vento/src/main.rs:295
+#: crates/vento/src/main.rs:294
 msgid "Open the Pocket"
 msgstr "Cep'i aç"
 
@@ -1501,7 +1525,7 @@ msgstr "Son ekran görüntülerinizi görmek için adada Ekran görüntüleri se
 msgid "Open the Welcome setup"
 msgstr "Hoş geldin kurulumunu aç"
 
-#: crates/vento/src/main.rs:299
+#: crates/vento/src/main.rs:298
 msgid "Open the clipboard history"
 msgstr "Pano geçmişini aç"
 
@@ -1557,7 +1581,7 @@ msgstr[1] "Sayfa {pages}"
 msgid "Password"
 msgstr "Parola"
 
-#: crates/vento/src/exec.rs:398
+#: crates/vento/src/exec.rs:407
 msgid "Path copied"
 msgstr "Yol kopyalandı"
 
@@ -1569,11 +1593,11 @@ msgstr "Duraklat"
 msgid "Pause Vento"
 msgstr "Vento'yu duraklat"
 
-#: crates/vento/ui/markup.slint:393
+#: crates/vento/ui/markup.slint:487
 msgid "Pen"
 msgstr "Kalem"
 
-#: crates/vento/ui/markup.slint:396
+#: crates/vento/ui/markup.slint:490
 msgid "Pencil"
 msgstr "Kurşun kalem"
 
@@ -1727,11 +1751,11 @@ msgstr "Yeniden başlatmaya hazır"
 msgid "Recent"
 msgstr "Son"
 
-#: crates/vento/ui/markup.slint:101
+#: crates/vento/ui/markup.slint:102
 msgid "Recent colours"
 msgstr "Son renkler"
 
-#: crates/vento/ui/markup.slint:655
+#: crates/vento/ui/markup.slint:749
 msgid "Redo"
 msgstr "Yinele"
 
@@ -1755,13 +1779,13 @@ msgstr "Cep'ten kaldır"
 msgid "Remove {}"
 msgstr "Kaldır: {}"
 
-#: crates/vento/src/exec.rs:140
+#: crates/vento/src/exec.rs:142
 msgid "Removed {n} copy"
 msgid_plural "Removed {n} copies"
 msgstr[0] "{n} kopya kaldırıldı"
 msgstr[1] "{n} kopya kaldırıldı"
 
-#: crates/vento/src/exec.rs:219
+#: crates/vento/src/exec.rs:221
 msgid "Removing {n} copy…"
 msgid_plural "Removing {n} copies…"
 msgstr[0] "{n} kopya kaldırılıyor…"
@@ -1815,13 +1839,13 @@ msgstr "Yeniden başlat"
 msgid "Restarting to finish…"
 msgstr "Bitirmek için yeniden başlatılıyor…"
 
-#: crates/vento/src/exec.rs:194
+#: crates/vento/src/exec.rs:196
 msgid "Restored {n} item"
 msgid_plural "Restored {n} items"
 msgstr[0] "{n} öğe geri yüklendi"
 msgstr[1] "{n} öğe geri yüklendi"
 
-#: crates/vento/src/exec.rs:218
+#: crates/vento/src/exec.rs:220
 msgid "Restoring {n} item…"
 msgid_plural "Restoring {n} items…"
 msgstr[0] "{n} öğe geri yükleniyor…"
@@ -1855,7 +1879,7 @@ msgstr "Kurallar"
 msgid "Same name as another item"
 msgstr "Başka bir öğeyle aynı ad"
 
-#: crates/vento/ui/markup.slint:888
+#: crates/vento/ui/markup.slint:982
 msgid "Save"
 msgstr "Kaydet"
 
@@ -1869,13 +1893,21 @@ msgid_plural "Save images"
 msgstr[0] "Görüntüyü kaydet"
 msgstr[1] "Görüntüleri kaydet"
 
-#: crates/vento/ui/markup.slint:1004
+#: crates/vento/ui/markup.slint:1159
+msgid "Save next to the original"
+msgstr "Orijinalin yanına kaydet"
+
+#: crates/vento/ui/markup.slint:1105
 msgid "Save the marked-up image"
 msgstr "İşaretlenmiş görüntüyü kaydet"
 
 #: crates/vento/ui/pdf.slint:1339
 msgid "Save your changes as a new PDF?"
 msgstr "Değişiklikleriniz yeni bir PDF olarak kaydedilsin mi?"
+
+#: crates/vento/src/exec/markup.rs:23
+msgid "Saved next to the original"
+msgstr "Orijinalin yanına kaydedildi"
 
 #: crates/vento/src/exec/pdf.rs:42
 msgid "Saved {name}"
@@ -1892,6 +1924,10 @@ msgid "Saved {n} image in {folder}"
 msgid_plural "Saved {n} images in {folder}"
 msgstr[0] "{n} görüntü {folder} klasörüne kaydedildi"
 msgstr[1] "{n} görüntü {folder} klasörüne kaydedildi"
+
+#: crates/vento/ui/markup.slint:971
+msgid "Saving…"
+msgstr "Kaydediliyor…"
 
 #: crates/vento/ui/pdf.slint:1254
 msgid "Screen"
@@ -2045,7 +2081,7 @@ msgstr "Boyut"
 msgid "Skip setup"
 msgstr "Kurulumu atla"
 
-#: crates/vento/src/main.rs:483
+#: crates/vento/src/main.rs:482
 msgid "Sleep allowed again"
 msgstr "Uykuya yeniden izin verildi"
 
@@ -2143,7 +2179,7 @@ msgstr "Bu bilgisayarda şifrelenmeden saklanır. Parola yöneticilerinin özel 
 msgid "Sweep"
 msgstr "Süpürme"
 
-#: crates/vento/src/main.rs:1196
+#: crates/vento/src/main.rs:1195
 msgid "Switch Screen Recording on again for Copy from screen"
 msgstr "Ekrandan kopyala için Ekran Kaydı'nı yeniden açın"
 
@@ -2207,7 +2243,7 @@ msgstr "Liste ve numaralar bu sırayı izler"
 msgid "The new version didn't start."
 msgstr "Yeni sürüm başlamadı."
 
-#: crates/vento/ui/markup.slint:1063
+#: crates/vento/ui/markup.slint:1238
 msgid "The original stays as it is."
 msgstr "Orijinal olduğu gibi kalır."
 
@@ -2243,11 +2279,15 @@ msgstr "Tema"
 msgid "This picture is too large to mark up"
 msgstr "Bu görüntü işaretlemek için çok büyük"
 
+#: crates/vento/src/markup/window/save.rs:82
+msgid "This picture is too large to save"
+msgstr "Bu görüntü kaydetmek için çok büyük"
+
 #: crates/vento/src/settings_window/mod.rs:1801
 msgid "This shortcut can't be used"
 msgstr "Bu kısayol kullanılamaz"
 
-#: crates/vento/src/pocket/mod.rs:1301
+#: crates/vento/src/pocket/mod.rs:1304
 msgid "Those items are no longer there"
 msgstr "O öğeler artık orada değil"
 
@@ -2315,27 +2355,31 @@ msgstr "BÜYÜK HARF"
 msgid "Undo"
 msgstr "Geri al"
 
-#: crates/vento/src/exec.rs:316
+#: crates/vento/src/exec.rs:321
 msgid "Undo last PDF"
 msgstr "Son PDF'i geri al"
 
-#: crates/vento/src/exec.rs:314
+#: crates/vento/src/exec.rs:319
 msgid "Undo last archive"
 msgstr "Son arşivi geri al"
 
-#: crates/vento/src/exec.rs:315
+#: crates/vento/src/exec.rs:320
 msgid "Undo last convert"
 msgstr "Son dönüştürmeyi geri al"
 
-#: crates/vento/src/exec.rs:313
+#: crates/vento/src/exec.rs:318
 msgid "Undo last copy"
 msgstr "Son kopyalamayı geri al"
 
-#: crates/vento/src/exec.rs:318
+#: crates/vento/src/exec.rs:323
+msgid "Undo last markup"
+msgstr "Son işaretlemeyi geri al"
+
+#: crates/vento/src/exec.rs:324
 msgid "Undo last move"
 msgstr "Son taşımayı geri al"
 
-#: crates/vento/src/exec.rs:317
+#: crates/vento/src/exec.rs:322
 msgid "Undo last rename"
 msgstr "Son yeniden adlandırmayı geri al"
 
@@ -2375,7 +2419,7 @@ msgstr "En çok 7 klasör"
 msgid "Update"
 msgstr "Güncelle"
 
-#: crates/vento/src/main.rs:709
+#: crates/vento/src/main.rs:708
 msgid "Update ready"
 msgstr "Güncelleme hazır"
 
@@ -2467,7 +2511,7 @@ msgstr "Vento birazdan geri dönecek"
 msgid "Vento works through its GNOME Shell extension, and extensions are turned off. Turn them on in the Extensions app."
 msgstr "Vento, GNOME Shell uzantısı üzerinden çalışır ve uzantılar kapalı. Uzantılar uygulamasından açın."
 
-#: crates/vento/src/main.rs:664
+#: crates/vento/src/main.rs:663
 msgid "Vento {version} is out"
 msgstr "Vento {version} çıktı"
 
@@ -2667,11 +2711,11 @@ msgstr "salt okunur klasörden kaldırılamaz: {dir}"
 msgid "cannot start"
 msgstr "başlatılamıyor"
 
-#: crates/vento/src/pocket/mod.rs:2634
+#: crates/vento/src/pocket/mod.rs:2630
 msgid "cannot start copying: {reason}"
 msgstr "kopyalama başlatılamıyor: {reason}"
 
-#: crates/vento/src/exec.rs:1145
+#: crates/vento/src/exec.rs:1167
 msgid "cannot start: {reason}"
 msgstr "başlatılamıyor: {reason}"
 
@@ -2703,7 +2747,7 @@ msgstr "boş"
 msgid "i/o error: {reason}"
 msgstr "G/Ç hatası: {reason}"
 
-#: crates/vento/src/exec.rs:1128
+#: crates/vento/src/exec.rs:1150
 msgid "internal error"
 msgstr "iç hata"
 
@@ -2727,7 +2771,7 @@ msgstr "kebab-case"
 msgid "kept {name}: changed since it was made"
 msgstr "{name} silinmedi: oluşturulduktan sonra değişti"
 
-#: crates/vento/src/exec.rs:148
+#: crates/vento/src/exec.rs:150
 msgid "kept {n} changed"
 msgid_plural "kept {n} changed"
 msgstr[0] "değişen {n} öğe silinmedi"
@@ -2783,7 +2827,7 @@ msgstr "kaydedilen öğe için boş ad yok"
 msgid "no free temporary name"
 msgstr "boş geçici ad yok"
 
-#: crates/vento/src/exec.rs:648
+#: crates/vento/src/exec.rs:678
 msgid "no images"
 msgstr "görüntü yok"
 
@@ -2945,7 +2989,7 @@ msgstr[1] "{name} + {n} tane daha"
 msgid "{name} is locked"
 msgstr "{name} kilitli"
 
-#: crates/vento/src/main.rs:1278
+#: crates/vento/src/main.rs:1277
 msgid "{name} shortcut unavailable: {reason}"
 msgstr "{name} kısayolu kullanılamıyor: {reason}"
 
@@ -2975,7 +3019,7 @@ msgid_plural "{n} edits"
 msgstr[0] "{n} düzenleme"
 msgstr[1] "{n} düzenleme"
 
-#: crates/vento/src/exec.rs:58
+#: crates/vento/src/exec.rs:60
 msgid "{n} failed"
 msgid_plural "{n} failed"
 msgstr[0] "{n} başarısız"
@@ -2993,7 +3037,7 @@ msgid_plural "{n} files"
 msgstr[0] "{n} dosya"
 msgstr[1] "{n} dosya"
 
-#: crates/vento/src/exec.rs:385
+#: crates/vento/src/exec.rs:394
 msgid "{n} file ready to paste"
 msgid_plural "{n} files ready to paste"
 msgstr[0] "{n} dosya yapıştırılmaya hazır"
@@ -3021,7 +3065,7 @@ msgid_plural "{n} items changed since and were left as they are."
 msgstr[0] "{n} öğe o zamandan beri değişti ve olduğu gibi bırakıldı."
 msgstr[1] "{n} öğe o zamandan beri değişti ve olduğu gibi bırakıldı."
 
-#: crates/vento/src/exec.rs:152
+#: crates/vento/src/exec.rs:154
 msgid "{n} no longer there"
 msgid_plural "{n} no longer there"
 msgstr[0] "{n} öğe artık yok"
@@ -3033,7 +3077,7 @@ msgid_plural "{n} not images"
 msgstr[0] "{n} öğe görüntü değil"
 msgstr[1] "{n} öğe görüntü değil"
 
-#: crates/vento/src/exec.rs:61
+#: crates/vento/src/exec.rs:63
 msgid "{n} original couldn't be removed"
 msgid_plural "{n} originals couldn't be removed"
 msgstr[0] "{n} orijinal kaldırılamadı"
@@ -3218,62 +3262,62 @@ msgctxt "Case example"
 msgid "my_trip_photo"
 msgstr "gezi_fotoğrafım"
 
-#: crates/vento/ui/markup.slint:604
+#: crates/vento/ui/markup.slint:698
 msgctxt "Line width"
 msgid "Medium"
 msgstr "Orta"
 
-#: crates/vento/ui/markup.slint:616
+#: crates/vento/ui/markup.slint:710
 msgctxt "Line width"
 msgid "Thick"
 msgstr "Kalın"
 
-#: crates/vento/ui/markup.slint:592
+#: crates/vento/ui/markup.slint:686
 msgctxt "Line width"
 msgid "Thin"
 msgstr "İnce"
 
-#: crates/vento/ui/markup.slint:484
+#: crates/vento/ui/markup.slint:578
 msgctxt "Markup tool"
 msgid "Arrow"
 msgstr "Ok"
 
-#: crates/vento/ui/markup.slint:538
+#: crates/vento/ui/markup.slint:632
 msgctxt "Markup tool"
 msgid "Blur"
 msgstr "Bulanıklaştır"
 
-#: crates/vento/ui/markup.slint:493
+#: crates/vento/ui/markup.slint:587
 msgctxt "Markup tool"
 msgid "Box"
 msgstr "Kutu"
 
-#: crates/vento/ui/markup.slint:502
+#: crates/vento/ui/markup.slint:596
 msgctxt "Markup tool"
 msgid "Circle"
 msgstr "Daire"
 
-#: crates/vento/ui/markup.slint:461
+#: crates/vento/ui/markup.slint:555
 msgctxt "Markup tool"
 msgid "Crop"
 msgstr "Kırp"
 
-#: crates/vento/ui/markup.slint:511
+#: crates/vento/ui/markup.slint:605
 msgctxt "Markup tool"
 msgid "Line"
 msgstr "Çizgi"
 
-#: crates/vento/ui/markup.slint:452
+#: crates/vento/ui/markup.slint:546
 msgctxt "Markup tool"
 msgid "Select"
 msgstr "Seç"
 
-#: crates/vento/ui/markup.slint:520
+#: crates/vento/ui/markup.slint:614
 msgctxt "Markup tool"
 msgid "Step"
 msgstr "Adım"
 
-#: crates/vento/ui/markup.slint:529
+#: crates/vento/ui/markup.slint:623
 msgctxt "Markup tool"
 msgid "Text"
 msgstr "Metin"

@@ -7,7 +7,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);\n"
 
-#: crates/vento/src/exec.rs:75
+#: crates/vento/src/exec.rs:77
 msgid " · "
 msgstr " · "
 
@@ -65,6 +65,10 @@ msgstr "3. أفلته فوق أي إجراء في العجلة."
 msgid "; "
 msgstr "؛ "
 
+#: crates/vento/src/markup/window/save.rs:99
+msgid "A new copy in {folder}; the original stays as it is"
+msgstr "نسخة جديدة في {folder}، والأصلية كما هي"
+
 #: crates/vento/ui/settings_pages.slint:1351
 msgid "A place for each screen"
 msgstr "مكان لكل شاشة"
@@ -105,7 +109,7 @@ msgstr "إضافة مجلد…"
 msgid "Add to Notes"
 msgstr "أضف إلى الملاحظات"
 
-#: crates/vento/ui/pocket.slint:890
+#: crates/vento/ui/markup.slint:1141
 msgid "Add to Pocket"
 msgstr "إضافة إلى الجيب"
 
@@ -181,7 +185,7 @@ msgstr "صوت"
 msgid "Automatic (system language)"
 msgstr "تلقائي (لغة النظام)"
 
-#: crates/vento/src/main.rs:473
+#: crates/vento/src/main.rs:472
 msgid "Awake ends in 5 min"
 msgstr "ينتهي إبقاء الجهاز مستيقظاً بعد 5 دقائق"
 
@@ -217,7 +221,7 @@ msgstr "السابق"
 msgid "Back to kinds"
 msgstr "العودة إلى الأنواع"
 
-#: crates/vento/ui/markup.slint:632
+#: crates/vento/ui/markup.slint:726
 msgid "Background"
 msgstr "الخلفية"
 
@@ -241,7 +245,7 @@ msgstr "السطوع"
 msgid "Bring back anything you copied earlier"
 msgstr "استرجع أي شيء نسخته من قبل"
 
-#: crates/vento/ui/markup.slint:475
+#: crates/vento/ui/markup.slint:569
 msgid "Brushes"
 msgstr "الفُرش"
 
@@ -249,7 +253,7 @@ msgstr "الفُرش"
 msgid "Builds every name from parts"
 msgstr "يبني كل اسم من أجزاء"
 
-#: crates/vento/src/exec.rs:333
+#: crates/vento/src/exec.rs:342
 msgid "Busy — still working"
 msgstr "مشغول، العمل جارٍ"
 
@@ -284,6 +288,10 @@ msgstr "لا يمكن أن ينتهي بنقطة أو مسافة"
 #: crates/vento/src/updater/error.rs:37
 msgid "Can't replace Vento in {folder}"
 msgstr "تعذّر استبدال Vento في {folder}"
+
+#: crates/vento/src/markup/window/save.rs:258
+msgid "Can't save in this folder"
+msgstr "تعذّر الحفظ في هذا المجلد"
 
 #: crates/vento/src/notice.rs:42
 msgid "Cancel"
@@ -409,11 +417,15 @@ msgstr "سجل الحافظة"
 msgid "Clipboard shortcut"
 msgstr "اختصار الحافظة"
 
+#: crates/vento/ui/markup.slint:1173
+msgid "Close and leave the original as it was"
+msgstr "إغلاق وترك الأصلية كما كانت"
+
 #: crates/vento/ui/pocket.slint:462
 msgid "Close preview"
 msgstr "إغلاق المعاينة"
 
-#: crates/vento/ui/markup.slint:46
+#: crates/vento/ui/markup.slint:47
 msgid "Colour"
 msgstr "اللون"
 
@@ -493,7 +505,7 @@ msgstr "جارٍ التحويل"
 msgid "Converting {name}…"
 msgstr "جارٍ تحويل {name}…"
 
-#: crates/vento/src/exec.rs:383
+#: crates/vento/src/exec.rs:392
 msgid "Copied"
 msgstr "تم النسخ"
 
@@ -501,7 +513,7 @@ msgstr "تم النسخ"
 msgid "Copied text"
 msgstr "تم نسخ النص"
 
-#: crates/vento/src/exec.rs:118
+#: crates/vento/src/exec.rs:120
 msgid "Copied {n} item to {dest}"
 msgid_plural "Copied {n} items to {dest}"
 msgstr[0] "لم يُنسخ أي عنصر إلى {dest}"
@@ -555,7 +567,7 @@ msgstr "انسخ النص من أي جزء من الشاشة"
 msgid "Copy to"
 msgstr "نسخ إلى"
 
-#: crates/vento/src/exec.rs:217
+#: crates/vento/src/exec.rs:219
 msgid "Copying {n} item…"
 msgid_plural "Copying {n} items…"
 msgstr[0] "جارٍ نسخ {n} عنصر…"
@@ -569,11 +581,11 @@ msgstr[5] "جارٍ نسخ {n} عنصر…"
 msgid "Corners"
 msgstr "الزوايا"
 
-#: crates/vento/src/exec.rs:240
+#: crates/vento/src/exec.rs:242
 msgid "Couldn't add to Pocket: {reason}"
 msgstr "تعذّرت الإضافة إلى الجيب: {reason}"
 
-#: crates/vento/src/exec.rs:246
+#: crates/vento/src/exec.rs:248
 msgid "Couldn't archive: {reason}"
 msgstr "تعذّرت الأرشفة: {reason}"
 
@@ -599,19 +611,19 @@ msgstr[3] "تعذّر تحويل {n} صور: {reason}"
 msgstr[4] "تعذّر تحويل {n} صورة: {reason}"
 msgstr[5] "تعذّر تحويل {n} صورة: {reason}"
 
-#: crates/vento/src/exec.rs:248
+#: crates/vento/src/exec.rs:250
 msgid "Couldn't convert: {reason}"
 msgstr "تعذّر التحويل: {reason}"
 
-#: crates/vento/src/exec.rs:243
+#: crates/vento/src/exec.rs:245
 msgid "Couldn't copy the path: {reason}"
 msgstr "تعذّر نسخ المسار: {reason}"
 
-#: crates/vento/src/exec.rs:245
+#: crates/vento/src/exec.rs:247
 msgid "Couldn't copy to the folder: {reason}"
 msgstr "تعذّر النسخ إلى المجلد: {reason}"
 
-#: crates/vento/src/exec.rs:241
+#: crates/vento/src/exec.rs:243
 msgid "Couldn't copy: {reason}"
 msgstr "تعذّر النسخ: {reason}"
 
@@ -629,23 +641,23 @@ msgstr[3] "تعذّر فك ضغط {n} أرشيفات: {reason}"
 msgstr[4] "تعذّر فك ضغط {n} أرشيفاً: {reason}"
 msgstr[5] "تعذّر فك ضغط {n} أرشيف: {reason}"
 
-#: crates/vento/src/exec.rs:242
+#: crates/vento/src/exec.rs:244
 msgid "Couldn't move: {reason}"
 msgstr "تعذّر النقل: {reason}"
 
-#: crates/vento/src/exec.rs:249
+#: crates/vento/src/exec.rs:251
 msgid "Couldn't open the PDF: {reason}"
 msgstr "تعذّر فتح ملف PDF: {reason}"
 
-#: crates/vento/src/exec.rs:252
+#: crates/vento/src/exec.rs:254
 msgid "Couldn't open the picture: {reason}"
 msgstr "تعذّر فتح الصورة: {reason}"
 
-#: crates/vento/src/exec.rs:244
+#: crates/vento/src/exec.rs:246
 msgid "Couldn't open the terminal: {reason}"
 msgstr "تعذّر فتح الطرفية: {reason}"
 
-#: crates/vento/src/pocket/mod.rs:156
+#: crates/vento/src/pocket/mod.rs:159
 msgid "Couldn't open: {reason}"
 msgstr "تعذّر الفتح: {reason}"
 
@@ -677,7 +689,7 @@ msgstr "تعذّرت إعادة تسمية {name}: {reason}. لم يتغيّر �
 msgid "Couldn't rename {name}: {reason}. These items could not be put back:"
 msgstr "تعذّرت إعادة تسمية {name}: {reason}. تعذّرت إعادة هذه العناصر:"
 
-#: crates/vento/src/exec.rs:251
+#: crates/vento/src/exec.rs:253
 msgid "Couldn't rename: {reason}"
 msgstr "تعذّرت إعادة التسمية: {reason}"
 
@@ -689,13 +701,17 @@ msgstr "تعذّر استبدال Vento"
 msgid "Couldn't save settings: {error}"
 msgstr "تعذّر حفظ الإعدادات: {error}"
 
-#: crates/vento/src/pocket/mod.rs:2964
+#: crates/vento/src/pocket/mod.rs:2960
 msgid "Couldn't save the Pocket: {error}"
 msgstr "تعذّر حفظ الجيب: {error}"
 
 #: crates/vento/src/updater/net.rs:77
 msgid "Couldn't save the download"
 msgstr "تعذّر حفظ التنزيل"
+
+#: crates/vento/src/markup/window/save.rs:83
+msgid "Couldn't save the picture"
+msgstr "تعذّر حفظ الصورة"
 
 #: crates/vento/src/exec/pdf.rs:33
 msgid "Couldn't save: {reason}"
@@ -705,11 +721,11 @@ msgstr "تعذّر الحفظ: {reason}"
 msgid "Couldn't share with {target}: {reason}"
 msgstr "تعذّرت المشاركة عبر {target}: {reason}"
 
-#: crates/vento/src/exec.rs:250
+#: crates/vento/src/exec.rs:252
 msgid "Couldn't share: {reason}"
 msgstr "تعذّرت المشاركة: {reason}"
 
-#: crates/vento/src/exec.rs:247
+#: crates/vento/src/exec.rs:249
 msgid "Couldn't show info: {reason}"
 msgstr "تعذّر عرض المعلومات: {reason}"
 
@@ -757,11 +773,15 @@ msgstr "الخانات"
 msgid "Dims the screen so you can pick the text to copy"
 msgstr "يُعتّم الشاشة لتختار النص الذي تنسخه"
 
-#: crates/vento/ui/markup.slint:1080
+#: crates/vento/ui/markup.slint:1255
 msgid "Discard"
 msgstr "تجاهل"
 
-#: crates/vento/ui/markup.slint:1054
+#: crates/vento/ui/markup.slint:1172
+msgid "Discard edits"
+msgstr "تجاهل التعديلات"
+
+#: crates/vento/ui/markup.slint:1229
 msgid "Discard edits?"
 msgstr "تجاهل التعديلات؟"
 
@@ -773,7 +793,7 @@ msgstr "مستندات"
 msgid "Done"
 msgstr "تم"
 
-#: crates/vento/src/main.rs:683
+#: crates/vento/src/main.rs:682
 msgid "Downloading {v}…"
 msgstr "جارٍ تنزيل ‎{v}…"
 
@@ -1001,11 +1021,11 @@ msgstr "‏Hex"
 msgid "Hide files"
 msgstr "إخفاء الملفات"
 
-#: crates/vento/ui/markup.slint:395
+#: crates/vento/ui/markup.slint:489
 msgid "Highlighter"
 msgstr "قلم تظليل"
 
-#: crates/vento/src/exec.rs:343
+#: crates/vento/src/exec.rs:352
 msgid "Hold on Convert to pick a format"
 msgstr "اضغط مطوّلاً على «تحويل» لاختيار الصيغة"
 
@@ -1121,13 +1141,17 @@ msgstr "أبقِ Vento محدّثاً"
 msgid "Keep a copy"
 msgstr "الاحتفاظ بنسخة"
 
-#: crates/vento/ui/markup.slint:1074
+#: crates/vento/ui/markup.slint:1249
 msgid "Keep editing"
 msgstr "متابعة التعديل"
 
 #: crates/vento/src/whats_new_window/mod.rs:485
 msgid "Keep files at hand while you move between apps"
 msgstr "أبقِ ملفاتك في متناول يدك وأنت تنتقل بين التطبيقات"
+
+#: crates/vento/ui/markup.slint:1152
+msgid "Keep it on the island, ready to drag anywhere"
+msgstr "تبقى في الجزيرة، جاهزة للسحب إلى أي مكان"
 
 #: crates/vento/ui/welcome.slint:1081
 msgid "Keeps the last 50 things you copy. Open it with {}."
@@ -1209,7 +1233,7 @@ msgstr "فاتح"
 msgid "Light, dark, or as your system is set"
 msgstr "فاتح أو داكن، أو حسب إعداد نظامك"
 
-#: crates/vento/ui/markup.slint:584
+#: crates/vento/ui/markup.slint:678
 msgid "Line width"
 msgstr "سُمك الخط"
 
@@ -1245,7 +1269,7 @@ msgstr "م.ب"
 msgid "Mail"
 msgstr "البريد"
 
-#: crates/vento/ui/markup.slint:394
+#: crates/vento/ui/markup.slint:488
 msgid "Marker"
 msgstr "ماركر"
 
@@ -1339,7 +1363,7 @@ msgstr[3] "تم نقل {n} عناصر إلى سلة المهملات"
 msgstr[4] "تم نقل {n} عنصراً إلى سلة المهملات"
 msgstr[5] "تم نقل {n} عنصر إلى سلة المهملات"
 
-#: crates/vento/src/exec.rs:105
+#: crates/vento/src/exec.rs:107
 msgid "Moved {n} item to {dest}"
 msgid_plural "Moved {n} items to {dest}"
 msgstr[0] "لم يُنقل أي عنصر إلى {dest}"
@@ -1349,11 +1373,11 @@ msgstr[3] "تم نقل {n} عناصر إلى {dest}"
 msgstr[4] "تم نقل {n} عنصراً إلى {dest}"
 msgstr[5] "تم نقل {n} عنصر إلى {dest}"
 
-#: crates/vento/src/exec.rs:227
+#: crates/vento/src/exec.rs:229
 msgid "Moving {name} to the Trash…"
 msgstr "جارٍ نقل {name} إلى سلة المهملات…"
 
-#: crates/vento/src/exec.rs:228
+#: crates/vento/src/exec.rs:230
 msgid "Moving {n} item to the Trash…"
 msgid_plural "Moving {n} items to the Trash…"
 msgstr[0] "جارٍ نقل {n} عنصر إلى سلة المهملات…"
@@ -1363,7 +1387,7 @@ msgstr[3] "جارٍ نقل {n} عناصر إلى سلة المهملات…"
 msgstr[4] "جارٍ نقل {n} عنصراً إلى سلة المهملات…"
 msgstr[5] "جارٍ نقل {n} عنصر إلى سلة المهملات…"
 
-#: crates/vento/src/exec.rs:216
+#: crates/vento/src/exec.rs:218
 msgid "Moving {n} item…"
 msgid_plural "Moving {n} items…"
 msgstr[0] "جارٍ نقل {n} عنصر…"
@@ -1385,7 +1409,7 @@ msgstr "لا يمكن أن يكون الاسم فارغاً"
 msgid "Name is too long"
 msgstr "الاسم طويل جداً"
 
-#: crates/vento/ui/markup.slint:397
+#: crates/vento/ui/markup.slint:491
 msgid "Neon"
 msgstr "نيون"
 
@@ -1401,7 +1425,7 @@ msgstr "الامتداد الجديد"
 msgid "New time"
 msgstr "وقت جديد"
 
-#: crates/vento/src/main.rs:1233
+#: crates/vento/src/main.rs:1232
 msgid "New: try the Virtual island in Settings › Island"
 msgstr "جديد: جرّب الجزيرة الافتراضية من الإعدادات ‹ الجزيرة"
 
@@ -1453,7 +1477,7 @@ msgstr "الملاحظات"
 msgid "Notes can't take a folder together with files. Drop the folder on its own, or zip it with Archive first."
 msgstr "الملاحظات لا تقبل مجلدًا مع ملفات. أفلت المجلد وحده، أو اضغطه بـ«أرشفة» أولًا."
 
-#: crates/vento/src/exec.rs:138
+#: crates/vento/src/exec.rs:140
 msgid "Nothing left to remove"
 msgstr "لم يبقَ شيء لإزالته"
 
@@ -1469,11 +1493,11 @@ msgstr "لا شيء محدد"
 msgid "Nothing to convert: already {format}"
 msgstr "لا يوجد ما يُحوَّل: الصيغة {format} أصلاً"
 
-#: crates/vento/src/exec.rs:973
+#: crates/vento/src/exec.rs:995
 msgid "Nothing to copy"
 msgstr "لا يوجد شيء لنسخه"
 
-#: crates/vento/src/exec.rs:938
+#: crates/vento/src/exec.rs:960
 msgid "Nothing to move"
 msgstr "لا يوجد شيء لنقله"
 
@@ -1557,7 +1581,7 @@ msgstr "فتح لقطات الشاشة"
 msgid "Open settings file"
 msgstr "فتح ملف الإعدادات"
 
-#: crates/vento/src/main.rs:295
+#: crates/vento/src/main.rs:294
 msgid "Open the Pocket"
 msgstr "فتح الجيب"
 
@@ -1569,7 +1593,7 @@ msgstr "افتح تبويب لقطات الشاشة في الجزيرة لترى
 msgid "Open the Welcome setup"
 msgstr "فتح إعداد الترحيب"
 
-#: crates/vento/src/main.rs:299
+#: crates/vento/src/main.rs:298
 msgid "Open the clipboard history"
 msgstr "فتح سجل الحافظة"
 
@@ -1633,7 +1657,7 @@ msgstr[5] "الصفحات {pages}"
 msgid "Password"
 msgstr "كلمة السر"
 
-#: crates/vento/src/exec.rs:398
+#: crates/vento/src/exec.rs:407
 msgid "Path copied"
 msgstr "تم نسخ المسار"
 
@@ -1645,11 +1669,11 @@ msgstr "إيقاف مؤقت"
 msgid "Pause Vento"
 msgstr "إيقاف Vento مؤقتاً"
 
-#: crates/vento/ui/markup.slint:393
+#: crates/vento/ui/markup.slint:487
 msgid "Pen"
 msgstr "قلم"
 
-#: crates/vento/ui/markup.slint:396
+#: crates/vento/ui/markup.slint:490
 msgid "Pencil"
 msgstr "قلم رصاص"
 
@@ -1807,11 +1831,11 @@ msgstr "جاهز لإعادة التشغيل"
 msgid "Recent"
 msgstr "الأخيرة"
 
-#: crates/vento/ui/markup.slint:101
+#: crates/vento/ui/markup.slint:102
 msgid "Recent colours"
 msgstr "الألوان الأخيرة"
 
-#: crates/vento/ui/markup.slint:655
+#: crates/vento/ui/markup.slint:749
 msgid "Redo"
 msgstr "إعادة"
 
@@ -1835,7 +1859,7 @@ msgstr "إزالة من الجيب"
 msgid "Remove {}"
 msgstr "إزالة {}"
 
-#: crates/vento/src/exec.rs:140
+#: crates/vento/src/exec.rs:142
 msgid "Removed {n} copy"
 msgid_plural "Removed {n} copies"
 msgstr[0] "لم تتم إزالة أي نسخة"
@@ -1845,7 +1869,7 @@ msgstr[3] "تمت إزالة {n} نسخ"
 msgstr[4] "تمت إزالة {n} نسخة"
 msgstr[5] "تمت إزالة {n} نسخة"
 
-#: crates/vento/src/exec.rs:219
+#: crates/vento/src/exec.rs:221
 msgid "Removing {n} copy…"
 msgid_plural "Removing {n} copies…"
 msgstr[0] "جارٍ إزالة {n} نسخة…"
@@ -1911,7 +1935,7 @@ msgstr "إعادة التشغيل"
 msgid "Restarting to finish…"
 msgstr "جارٍ إعادة التشغيل لإتمام التحديث…"
 
-#: crates/vento/src/exec.rs:194
+#: crates/vento/src/exec.rs:196
 msgid "Restored {n} item"
 msgid_plural "Restored {n} items"
 msgstr[0] "لم تتم استعادة أي عنصر"
@@ -1921,7 +1945,7 @@ msgstr[3] "تمت استعادة {n} عناصر"
 msgstr[4] "تمت استعادة {n} عنصراً"
 msgstr[5] "تمت استعادة {n} عنصر"
 
-#: crates/vento/src/exec.rs:218
+#: crates/vento/src/exec.rs:220
 msgid "Restoring {n} item…"
 msgid_plural "Restoring {n} items…"
 msgstr[0] "جارٍ استعادة {n} عنصر…"
@@ -1959,7 +1983,7 @@ msgstr "القواعد"
 msgid "Same name as another item"
 msgstr "نفس اسم عنصر آخر"
 
-#: crates/vento/ui/markup.slint:888
+#: crates/vento/ui/markup.slint:982
 msgid "Save"
 msgstr "حفظ"
 
@@ -1977,13 +2001,21 @@ msgstr[3] "حفظ الصور"
 msgstr[4] "حفظ الصور"
 msgstr[5] "حفظ الصور"
 
-#: crates/vento/ui/markup.slint:1004
+#: crates/vento/ui/markup.slint:1159
+msgid "Save next to the original"
+msgstr "حفظ بجانب الصورة الأصلية"
+
+#: crates/vento/ui/markup.slint:1105
 msgid "Save the marked-up image"
 msgstr "حفظ الصورة بعد التعليم"
 
 #: crates/vento/ui/pdf.slint:1339
 msgid "Save your changes as a new PDF?"
 msgstr "هل تريد حفظ تغييراتك كملف PDF جديد؟"
+
+#: crates/vento/src/exec/markup.rs:23
+msgid "Saved next to the original"
+msgstr "حُفظت بجانب الأصلية"
 
 #: crates/vento/src/exec/pdf.rs:42
 msgid "Saved {name}"
@@ -2008,6 +2040,10 @@ msgstr[2] "تم حفظ صورتين في {folder}"
 msgstr[3] "تم حفظ {n} صور في {folder}"
 msgstr[4] "تم حفظ {n} صورة في {folder}"
 msgstr[5] "تم حفظ {n} صورة في {folder}"
+
+#: crates/vento/ui/markup.slint:971
+msgid "Saving…"
+msgstr "جارٍ الحفظ…"
 
 #: crates/vento/ui/pdf.slint:1254
 msgid "Screen"
@@ -2161,7 +2197,7 @@ msgstr "الحجم"
 msgid "Skip setup"
 msgstr "تخطي الإعداد"
 
-#: crates/vento/src/main.rs:483
+#: crates/vento/src/main.rs:482
 msgid "Sleep allowed again"
 msgstr "يُسمح بالسكون مجدداً"
 
@@ -2263,7 +2299,7 @@ msgstr "يُخزَّن على هذا الحاسوب دون تشفير. تُتج�
 msgid "Sweep"
 msgstr "مسحة"
 
-#: crates/vento/src/main.rs:1196
+#: crates/vento/src/main.rs:1195
 msgid "Switch Screen Recording on again for Copy from screen"
 msgstr "فعّل إذن تسجيل الشاشة من جديد للنسخ من الشاشة"
 
@@ -2327,7 +2363,7 @@ msgstr "تتبعه القائمة والأرقام"
 msgid "The new version didn't start."
 msgstr "لم يبدأ تشغيل الإصدار الجديد."
 
-#: crates/vento/ui/markup.slint:1063
+#: crates/vento/ui/markup.slint:1238
 msgid "The original stays as it is."
 msgstr "يبقى الملف الأصلي كما هو."
 
@@ -2363,11 +2399,15 @@ msgstr "السمة"
 msgid "This picture is too large to mark up"
 msgstr "هذه الصورة أكبر من أن تُفتح في التعليم"
 
+#: crates/vento/src/markup/window/save.rs:82
+msgid "This picture is too large to save"
+msgstr "هذه الصورة أكبر من أن تُحفظ"
+
 #: crates/vento/src/settings_window/mod.rs:1801
 msgid "This shortcut can't be used"
 msgstr "لا يمكن استخدام هذا الاختصار"
 
-#: crates/vento/src/pocket/mod.rs:1301
+#: crates/vento/src/pocket/mod.rs:1304
 msgid "Those items are no longer there"
 msgstr "هذه العناصر لم تعد موجودة"
 
@@ -2435,27 +2475,31 @@ msgstr "أحرف كبيرة"
 msgid "Undo"
 msgstr "تراجع"
 
-#: crates/vento/src/exec.rs:316
+#: crates/vento/src/exec.rs:321
 msgid "Undo last PDF"
 msgstr "تراجع عن آخر ملف PDF"
 
-#: crates/vento/src/exec.rs:314
+#: crates/vento/src/exec.rs:319
 msgid "Undo last archive"
 msgstr "تراجع عن آخر أرشفة"
 
-#: crates/vento/src/exec.rs:315
+#: crates/vento/src/exec.rs:320
 msgid "Undo last convert"
 msgstr "تراجع عن آخر تحويل"
 
-#: crates/vento/src/exec.rs:313
+#: crates/vento/src/exec.rs:318
 msgid "Undo last copy"
 msgstr "تراجع عن آخر نسخ"
 
-#: crates/vento/src/exec.rs:318
+#: crates/vento/src/exec.rs:323
+msgid "Undo last markup"
+msgstr "تراجع عن آخر تعليم"
+
+#: crates/vento/src/exec.rs:324
 msgid "Undo last move"
 msgstr "تراجع عن آخر نقل"
 
-#: crates/vento/src/exec.rs:317
+#: crates/vento/src/exec.rs:322
 msgid "Undo last rename"
 msgstr "تراجع عن آخر إعادة تسمية"
 
@@ -2495,7 +2539,7 @@ msgstr "7 مجلدات كحد أقصى"
 msgid "Update"
 msgstr "تحديث"
 
-#: crates/vento/src/main.rs:709
+#: crates/vento/src/main.rs:708
 msgid "Update ready"
 msgstr "التحديث جاهز"
 
@@ -2587,7 +2631,7 @@ msgstr "‏Vento سيعود خلال لحظة"
 msgid "Vento works through its GNOME Shell extension, and extensions are turned off. Turn them on in the Extensions app."
 msgstr "يعمل Vento عبر إضافته في GNOME Shell، والإضافات متوقفة. شغّلها من تطبيق الإضافات."
 
-#: crates/vento/src/main.rs:664
+#: crates/vento/src/main.rs:663
 msgid "Vento {version} is out"
 msgstr "صدر Vento ‎{version}"
 
@@ -2787,11 +2831,11 @@ msgstr "لا يمكن الحذف من مجلد للقراءة فقط {dir}"
 msgid "cannot start"
 msgstr "تعذّر البدء"
 
-#: crates/vento/src/pocket/mod.rs:2634
+#: crates/vento/src/pocket/mod.rs:2630
 msgid "cannot start copying: {reason}"
 msgstr "تعذّر بدء النسخ: {reason}"
 
-#: crates/vento/src/exec.rs:1145
+#: crates/vento/src/exec.rs:1167
 msgid "cannot start: {reason}"
 msgstr "تعذّر البدء: {reason}"
 
@@ -2823,7 +2867,7 @@ msgstr "فارغ"
 msgid "i/o error: {reason}"
 msgstr "خطأ في القراءة أو الكتابة: {reason}"
 
-#: crates/vento/src/exec.rs:1128
+#: crates/vento/src/exec.rs:1150
 msgid "internal error"
 msgstr "خطأ داخلي"
 
@@ -2847,7 +2891,7 @@ msgstr "‏kebab-case"
 msgid "kept {name}: changed since it was made"
 msgstr "أُبقي {name}: تغيّر بعد إنشائه"
 
-#: crates/vento/src/exec.rs:148
+#: crates/vento/src/exec.rs:150
 msgid "kept {n} changed"
 msgid_plural "kept {n} changed"
 msgstr[0] "لم يتم إبقاء أي عنصر لأنه تغيّر"
@@ -2911,7 +2955,7 @@ msgstr "لا يوجد اسم متاح للعنصر المحفوظ"
 msgid "no free temporary name"
 msgstr "لا يوجد اسم مؤقت متاح"
 
-#: crates/vento/src/exec.rs:648
+#: crates/vento/src/exec.rs:678
 msgid "no images"
 msgstr "لا توجد صور"
 
@@ -3077,7 +3121,7 @@ msgstr[5] "‏{name} + {n} ملف آخر"
 msgid "{name} is locked"
 msgstr "‏{name} محمي بكلمة سر"
 
-#: crates/vento/src/main.rs:1278
+#: crates/vento/src/main.rs:1277
 msgid "{name} shortcut unavailable: {reason}"
 msgstr "اختصار {name} غير متاح: {reason}"
 
@@ -3119,7 +3163,7 @@ msgstr[3] "{n} تعديلات"
 msgstr[4] "{n} تعديلاً"
 msgstr[5] "{n} تعديل"
 
-#: crates/vento/src/exec.rs:58
+#: crates/vento/src/exec.rs:60
 msgid "{n} failed"
 msgid_plural "{n} failed"
 msgstr[0] "لم تتعذّر معالجة أي عنصر"
@@ -3149,7 +3193,7 @@ msgstr[3] "{n} ملفات"
 msgstr[4] "{n} ملفاً"
 msgstr[5] "{n} ملف"
 
-#: crates/vento/src/exec.rs:385
+#: crates/vento/src/exec.rs:394
 msgid "{n} file ready to paste"
 msgid_plural "{n} files ready to paste"
 msgstr[0] "لا توجد ملفات جاهزة للصق"
@@ -3193,7 +3237,7 @@ msgstr[3] "تغيّر {n} عناصر منذ ذلك الحين وتُركت كم�
 msgstr[4] "تغيّر {n} عنصراً منذ ذلك الحين وتُركت كما هي."
 msgstr[5] "تغيّر {n} عنصر منذ ذلك الحين وتُركت كما هي."
 
-#: crates/vento/src/exec.rs:152
+#: crates/vento/src/exec.rs:154
 msgid "{n} no longer there"
 msgid_plural "{n} no longer there"
 msgstr[0] "لا شيء مفقود"
@@ -3213,7 +3257,7 @@ msgstr[3] "تم تخطي {n} عناصر ليست صوراً"
 msgstr[4] "تم تخطي {n} عنصراً ليست صوراً"
 msgstr[5] "تم تخطي {n} عنصر ليست صوراً"
 
-#: crates/vento/src/exec.rs:61
+#: crates/vento/src/exec.rs:63
 msgid "{n} original couldn't be removed"
 msgid_plural "{n} originals couldn't be removed"
 msgstr[0] "لم تتعذّر إزالة أي أصل"
@@ -3442,62 +3486,62 @@ msgctxt "Case example"
 msgid "my_trip_photo"
 msgstr "‏my_trip_photo"
 
-#: crates/vento/ui/markup.slint:604
+#: crates/vento/ui/markup.slint:698
 msgctxt "Line width"
 msgid "Medium"
 msgstr "متوسط"
 
-#: crates/vento/ui/markup.slint:616
+#: crates/vento/ui/markup.slint:710
 msgctxt "Line width"
 msgid "Thick"
 msgstr "عريض"
 
-#: crates/vento/ui/markup.slint:592
+#: crates/vento/ui/markup.slint:686
 msgctxt "Line width"
 msgid "Thin"
 msgstr "رفيع"
 
-#: crates/vento/ui/markup.slint:484
+#: crates/vento/ui/markup.slint:578
 msgctxt "Markup tool"
 msgid "Arrow"
 msgstr "سهم"
 
-#: crates/vento/ui/markup.slint:538
+#: crates/vento/ui/markup.slint:632
 msgctxt "Markup tool"
 msgid "Blur"
 msgstr "تمويه"
 
-#: crates/vento/ui/markup.slint:493
+#: crates/vento/ui/markup.slint:587
 msgctxt "Markup tool"
 msgid "Box"
 msgstr "مربع"
 
-#: crates/vento/ui/markup.slint:502
+#: crates/vento/ui/markup.slint:596
 msgctxt "Markup tool"
 msgid "Circle"
 msgstr "دائرة"
 
-#: crates/vento/ui/markup.slint:461
+#: crates/vento/ui/markup.slint:555
 msgctxt "Markup tool"
 msgid "Crop"
 msgstr "قص"
 
-#: crates/vento/ui/markup.slint:511
+#: crates/vento/ui/markup.slint:605
 msgctxt "Markup tool"
 msgid "Line"
 msgstr "خط"
 
-#: crates/vento/ui/markup.slint:452
+#: crates/vento/ui/markup.slint:546
 msgctxt "Markup tool"
 msgid "Select"
 msgstr "تحديد"
 
-#: crates/vento/ui/markup.slint:520
+#: crates/vento/ui/markup.slint:614
 msgctxt "Markup tool"
 msgid "Step"
 msgstr "ترقيم"
 
-#: crates/vento/ui/markup.slint:529
+#: crates/vento/ui/markup.slint:623
 msgctxt "Markup tool"
 msgid "Text"
 msgstr "نص"

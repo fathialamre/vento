@@ -221,7 +221,7 @@ impl MarkupView {
 
     /// The Colour button: opens the popover under it, or closes it.
     fn colour_clicked(&self) {
-        if self.sheet.get() {
+        if self.held() {
             return;
         }
         self.commit_text();

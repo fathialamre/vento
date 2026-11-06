@@ -23,8 +23,8 @@ impl MarkupView {
     }
 
     /// Closes at once without edits; with edits shows the question and
-    /// brings the window forward. An earlier waiter gives way to a new one
-    /// (it hears `false`).
+    /// brings the window forward. While a save runs, all this waits for it
+    /// to end. An earlier waiter gives way to a new one (it hears `false`).
     fn ask_close(&self, answered: Option<Answered>) {
         if self.closed.get() {
             if let Some(answered) = answered {
@@ -37,6 +37,12 @@ impl MarkupView {
             if let Some(earlier) = earlier {
                 earlier(false);
             }
+        }
+        if self.saving.get() {
+            // The save decides: it closes the window, or the question
+            // comes once it has failed.
+            self.close_pending.set(true);
+            return;
         }
         self.end_drag();
         self.commit_text();
