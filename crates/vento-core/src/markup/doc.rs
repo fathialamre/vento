@@ -1,0 +1,756 @@
+//! The document: the shapes on a picture, the crop, and undo history.
+
+use super::shape::{Handle, Rect, Shape, ShapeKind, Style};
+use super::units::unit_px;
+
+/// What undo restores: the shapes and the crop at one moment.
+#[derive(Debug, Clone, PartialEq)]
+struct Snapshot {
+    /// All shapes, in draw order.
+    shapes: Vec<Shape>,
+    /// The crop rectangle, if any.
+    crop: Option<Rect>,
+}
+
+/// The editable state of one markup session.
+#[derive(Debug, Clone)]
+pub struct Document {
+    /// Picture width in pixels.
+    width: u32,
+    /// Picture height in pixels.
+    height: u32,
+    /// Current shapes, in draw order.
+    shapes: Vec<Shape>,
+    /// Current crop, clamped to the picture.
+    crop: Option<Rect>,
+    /// Every state since the start; `history[cursor]` equals the current one.
+    history: Vec<Snapshot>,
+    /// Index of the current state in `history`.
+    cursor: usize,
+    /// The id the next added shape gets.
+    next_id: u64,
+    /// Whether a gesture is open.
+    gesture: bool,
+    /// Whether the open gesture already has its snapshot.
+    gesture_pushed: bool,
+}
+
+impl Document {
+    /// An empty document for a picture of the given size.
+    pub fn new(picture_w: u32, picture_h: u32) -> Document {
+        Document {
+            width: picture_w,
+            height: picture_h,
+            shapes: Vec::new(),
+            crop: None,
+            history: vec![Snapshot {
+                shapes: Vec::new(),
+                crop: None,
+            }],
+            cursor: 0,
+            next_id: 1,
+            gesture: false,
+            gesture_pushed: false,
+        }
+    }
+
+    /// Picture pixels in one reference unit.
+    fn unit(&self) -> f32 {
+        unit_px(self.width.max(self.height))
+    }
+
+    /// The current state as a snapshot.
+    fn snapshot(&self) -> Snapshot {
+        Snapshot {
+            shapes: self.shapes.clone(),
+            crop: self.crop,
+        }
+    }
+
+    /// Records the current state as an edit. Outside a gesture that is a new
+    /// step (dropping any redo tail); inside one, the first change makes the
+    /// step and later ones replace it. A state equal to the previous one is
+    /// not an edit.
+    fn commit(&mut self) {
+        let snap = self.snapshot();
+        if self.gesture && self.gesture_pushed {
+            self.history[self.cursor] = snap;
+            return;
+        }
+        if snap == self.history[self.cursor] {
+            return;
+        }
+        self.history.truncate(self.cursor + 1);
+        self.history.push(snap);
+        self.cursor += 1;
+        self.gesture_pushed = self.gesture;
+    }
+
+    /// Loads `history[cursor]` into the live state.
+    fn restore(&mut self) {
+        let snap = self.history[self.cursor].clone();
+        self.shapes = snap.shapes;
+        self.crop = snap.crop;
+    }
+
+    /// Adds a shape on top and returns its id. The style is clamped to its
+    /// allowed ranges.
+    pub fn add(&mut self, kind: ShapeKind, style: Style) -> u64 {
+        let id = self.next_id;
+        self.next_id += 1;
+        self.shapes.push(Shape {
+            id,
+            kind,
+            style: style.clamped(),
+        });
+        self.commit();
+        id
+    }
+
+    /// Removes a shape. Unknown ids do nothing.
+    pub fn remove(&mut self, id: u64) {
+        self.shapes.retain(|s| s.id != id);
+        self.commit();
+    }
+
+    /// Moves a shape by `dx`, `dy` picture pixels.
+    pub fn move_by(&mut self, id: u64, dx: f32, dy: f32) {
+        let Some(shape) = self.shapes.iter_mut().find(|s| s.id == id) else {
+            return;
+        };
+        let shift = |p: &mut (f32, f32)| {
+            p.0 += dx;
+            p.1 += dy;
+        };
+        match &mut shape.kind {
+            ShapeKind::Stroke { points, .. } => points.iter_mut().for_each(shift),
+            ShapeKind::Arrow { from, to } | ShapeKind::Line { from, to } => {
+                shift(from);
+                shift(to);
+            }
+            ShapeKind::Box { rect } | ShapeKind::Circle { rect } | ShapeKind::Blur { rect } => {
+                rect.x += dx;
+                rect.y += dy;
+            }
+            ShapeKind::Step { at } | ShapeKind::Text { at, .. } => shift(at),
+        }
+        self.commit();
+    }
+
+    /// Drags one handle of a shape to `to`. `Start` and `End` set that end of
+    /// a line or arrow; `Corner(i)` puts that corner of a box, circle or blur
+    /// at `to` and keeps the opposite corner where it is (the stored
+    /// rectangle may end up with negative sides, see [`Rect`]). `Move` and
+    /// handles the shape does not have do nothing; use [`Document::move_by`]
+    /// to move a whole shape.
+    pub fn drag_handle(&mut self, id: u64, handle: Handle, to: (f32, f32)) {
+        let Some(shape) = self.shapes.iter_mut().find(|s| s.id == id) else {
+            return;
+        };
+        match (&mut shape.kind, handle) {
+            (ShapeKind::Arrow { from, .. } | ShapeKind::Line { from, .. }, Handle::Start) => {
+                *from = to;
+            }
+            (ShapeKind::Arrow { to: end, .. } | ShapeKind::Line { to: end, .. }, Handle::End) => {
+                *end = to;
+            }
+            (
+                ShapeKind::Box { rect } | ShapeKind::Circle { rect } | ShapeKind::Blur { rect },
+                Handle::Corner(i),
+            ) if i < 4 => {
+                let o = rect.corner((i + 2) % 4);
+                // Corners 0 and 2 form one diagonal of the stored rectangle,
+                // 1 and 3 the other; build it from the two pinned points.
+                *rect = match i {
+                    0 => Rect {
+                        x: to.0,
+                        y: to.1,
+                        w: o.0 - to.0,
+                        h: o.1 - to.1,
+                    },
+                    1 => Rect {
+                        x: o.0,
+                        y: to.1,
+                        w: to.0 - o.0,
+                        h: o.1 - to.1,
+                    },
+                    2 => Rect {
+                        x: o.0,
+                        y: o.1,
+                        w: to.0 - o.0,
+                        h: to.1 - o.1,
+                    },
+                    _ => Rect {
+                        x: to.0,
+                        y: o.1,
+                        w: o.0 - to.0,
+                        h: to.1 - o.1,
+                    },
+                };
+            }
+            _ => return,
+        }
+        self.commit();
+    }
+
+    /// Replaces a shape's style (clamped to its allowed ranges).
+    pub fn restyle(&mut self, id: u64, style: Style) {
+        if let Some(shape) = self.shapes.iter_mut().find(|s| s.id == id) {
+            shape.style = style.clamped();
+            self.commit();
+        }
+    }
+
+    /// Sets or clears the crop. The rectangle is normalized and clamped to
+    /// the picture; one that ends up empty clears the crop.
+    pub fn set_crop(&mut self, rect: Option<Rect>) {
+        self.crop = rect.and_then(|r| {
+            let r = r.normalized();
+            let x0 = r.x.max(0.0);
+            let y0 = r.y.max(0.0);
+            let x1 = (r.x + r.w).min(self.width as f32);
+            let y1 = (r.y + r.h).min(self.height as f32);
+            (x1 > x0 && y1 > y0).then_some(Rect {
+                x: x0,
+                y: y0,
+                w: x1 - x0,
+                h: y1 - y0,
+            })
+        });
+        self.commit();
+    }
+
+    /// The crop rectangle, already clamped to the picture.
+    pub fn crop(&self) -> Option<Rect> {
+        self.crop
+    }
+
+    /// Opens a gesture: until [`Document::end_gesture`], all edits together
+    /// make one undo step.
+    pub fn begin_gesture(&mut self) {
+        self.gesture = true;
+        self.gesture_pushed = false;
+    }
+
+    /// Closes the gesture. If nothing changed in it, no step was made.
+    pub fn end_gesture(&mut self) {
+        self.gesture = false;
+        self.gesture_pushed = false;
+    }
+
+    /// Steps back one edit; false when already at the start.
+    pub fn undo(&mut self) -> bool {
+        if self.cursor == 0 {
+            return false;
+        }
+        self.cursor -= 1;
+        self.restore();
+        true
+    }
+
+    /// Steps forward one undone edit; false when there is none.
+    pub fn redo(&mut self) -> bool {
+        if self.cursor + 1 >= self.history.len() {
+            return false;
+        }
+        self.cursor += 1;
+        self.restore();
+        true
+    }
+
+    /// Edits applied and not undone: snapshots from the first to the cursor.
+    pub fn edit_count(&self) -> usize {
+        self.cursor
+    }
+
+    /// Whether any edit is applied.
+    pub fn is_edited(&self) -> bool {
+        self.cursor > 0
+    }
+
+    /// The shapes in draw order, first drawn first.
+    pub fn shapes(&self) -> &[Shape] {
+        &self.shapes
+    }
+
+    /// The topmost shape under `p` and which handle of it, with `tol` picture
+    /// pixels of slack. Stroke widths scale with the picture.
+    pub fn hit(&self, p: (f32, f32), tol: f32) -> Option<(u64, Handle)> {
+        let unit = self.unit();
+        self.shapes
+            .iter()
+            .rev()
+            .find_map(|s| s.hit_scaled(p, tol, unit).map(|h| (s.id, h)))
+    }
+
+    /// The 1-based number of a Step shape, by drawing order among Steps.
+    /// `None` for other shapes and unknown ids.
+    pub fn step_number(&self, id: u64) -> Option<u32> {
+        let mut n = 0;
+        for s in &self.shapes {
+            if matches!(s.kind, ShapeKind::Step { .. }) {
+                n += 1;
+                if s.id == id {
+                    return Some(n);
+                }
+            }
+        }
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::color::Rgba;
+    use super::super::shape::Brush;
+    use super::*;
+
+    fn style() -> Style {
+        Style {
+            color: Rgba::from_hex("#e5484d").unwrap(),
+            opacity: 100,
+            width_ix: 1,
+        }
+    }
+
+    fn rect(x: f32, y: f32, w: f32, h: f32) -> Rect {
+        Rect { x, y, w, h }
+    }
+
+    fn arrow(doc: &mut Document) -> u64 {
+        doc.add(
+            ShapeKind::Arrow {
+                from: (10.0, 10.0),
+                to: (100.0, 100.0),
+            },
+            style(),
+        )
+    }
+
+    fn step(doc: &mut Document, x: f32) -> u64 {
+        doc.add(ShapeKind::Step { at: (x, 50.0) }, style())
+    }
+
+    #[test]
+    fn add_then_undo_redo() {
+        let mut doc = Document::new(800, 600);
+        assert!(!doc.is_edited());
+        arrow(&mut doc);
+        assert_eq!(doc.edit_count(), 1);
+        assert_eq!(doc.shapes().len(), 1);
+        assert!(doc.undo());
+        assert_eq!(doc.shapes().len(), 0);
+        assert_eq!(doc.edit_count(), 0);
+        assert!(!doc.is_edited());
+        assert!(doc.redo());
+        assert_eq!(doc.shapes().len(), 1);
+        assert_eq!(doc.edit_count(), 1);
+        assert!(doc.is_edited());
+    }
+
+    #[test]
+    fn undo_and_redo_stop_at_the_ends() {
+        let mut doc = Document::new(800, 600);
+        assert!(!doc.undo());
+        assert!(!doc.redo());
+        arrow(&mut doc);
+        assert!(!doc.redo());
+    }
+
+    #[test]
+    fn new_edit_clears_redo() {
+        let mut doc = Document::new(800, 600);
+        arrow(&mut doc);
+        assert!(doc.undo());
+        doc.add(
+            ShapeKind::Box {
+                rect: rect(0.0, 0.0, 10.0, 10.0),
+            },
+            style(),
+        );
+        assert!(!doc.redo());
+        assert_eq!(doc.edit_count(), 1);
+    }
+
+    #[test]
+    fn ids_start_at_one_and_are_never_reused() {
+        let mut doc = Document::new(800, 600);
+        let a = arrow(&mut doc);
+        assert_eq!(a, 1);
+        doc.undo();
+        let b = arrow(&mut doc);
+        assert_eq!(b, 2);
+        doc.remove(b);
+        assert_eq!(arrow(&mut doc), 3);
+    }
+
+    #[test]
+    fn gesture_is_one_step() {
+        let mut doc = Document::new(800, 600);
+        let id = doc.add(
+            ShapeKind::Box {
+                rect: rect(10.0, 10.0, 50.0, 50.0),
+            },
+            style(),
+        );
+        let before = doc.edit_count();
+        doc.begin_gesture();
+        for _ in 0..10 {
+            doc.move_by(id, 5.0, 0.0);
+        }
+        doc.end_gesture();
+        assert_eq!(doc.edit_count(), before + 1);
+        assert_eq!(
+            doc.shapes()[0].kind,
+            ShapeKind::Box {
+                rect: rect(60.0, 10.0, 50.0, 50.0)
+            }
+        );
+        assert!(doc.undo());
+        assert_eq!(
+            doc.shapes()[0].kind,
+            ShapeKind::Box {
+                rect: rect(10.0, 10.0, 50.0, 50.0)
+            }
+        );
+        assert!(doc.redo());
+        assert_eq!(
+            doc.shapes()[0].kind,
+            ShapeKind::Box {
+                rect: rect(60.0, 10.0, 50.0, 50.0)
+            }
+        );
+    }
+
+    #[test]
+    fn gesture_without_a_change_pushes_nothing() {
+        let mut doc = Document::new(800, 600);
+        arrow(&mut doc);
+        doc.begin_gesture();
+        doc.end_gesture();
+        assert_eq!(doc.edit_count(), 1);
+    }
+
+    #[test]
+    fn add_inside_a_gesture_counts_once() {
+        let mut doc = Document::new(800, 600);
+        doc.begin_gesture();
+        let id = doc.add(
+            ShapeKind::Box {
+                rect: rect(10.0, 10.0, 0.0, 0.0),
+            },
+            style(),
+        );
+        doc.drag_handle(id, Handle::Corner(2), (50.0, 40.0));
+        doc.drag_handle(id, Handle::Corner(2), (90.0, 80.0));
+        doc.end_gesture();
+        assert_eq!(doc.edit_count(), 1);
+        assert_eq!(
+            doc.shapes()[0].kind,
+            ShapeKind::Box {
+                rect: rect(10.0, 10.0, 80.0, 70.0)
+            }
+        );
+        assert!(doc.undo());
+        assert!(doc.shapes().is_empty());
+    }
+
+    #[test]
+    fn edit_after_a_gesture_is_a_new_step() {
+        let mut doc = Document::new(800, 600);
+        let id = arrow(&mut doc);
+        doc.begin_gesture();
+        doc.move_by(id, 1.0, 1.0);
+        doc.end_gesture();
+        doc.move_by(id, 1.0, 1.0);
+        assert_eq!(doc.edit_count(), 3);
+    }
+
+    #[test]
+    fn unknown_id_and_no_op_edits_push_nothing() {
+        let mut doc = Document::new(800, 600);
+        let id = arrow(&mut doc);
+        doc.remove(99);
+        doc.move_by(99, 1.0, 1.0);
+        doc.move_by(id, 0.0, 0.0);
+        doc.restyle(99, style());
+        doc.restyle(id, style());
+        doc.drag_handle(99, Handle::End, (1.0, 1.0));
+        doc.drag_handle(id, Handle::Move, (1.0, 1.0));
+        doc.set_crop(None);
+        assert_eq!(doc.edit_count(), 1);
+    }
+
+    #[test]
+    fn remove_undoes() {
+        let mut doc = Document::new(800, 600);
+        let id = arrow(&mut doc);
+        doc.remove(id);
+        assert!(doc.shapes().is_empty());
+        assert!(doc.undo());
+        assert_eq!(doc.shapes().len(), 1);
+        assert_eq!(doc.shapes()[0].id, id);
+    }
+
+    #[test]
+    fn steps_renumber_on_delete() {
+        let mut doc = Document::new(800, 600);
+        let a = step(&mut doc, 10.0);
+        let b = step(&mut doc, 60.0);
+        let c = step(&mut doc, 110.0);
+        assert_eq!(
+            [a, b, c].map(|i| doc.step_number(i)),
+            [Some(1), Some(2), Some(3)]
+        );
+        doc.remove(a);
+        assert_eq!(doc.step_number(a), None);
+        assert_eq!(doc.step_number(b), Some(1));
+        assert_eq!(doc.step_number(c), Some(2));
+    }
+
+    #[test]
+    fn step_numbers_skip_other_shapes() {
+        let mut doc = Document::new(800, 600);
+        let a = step(&mut doc, 10.0);
+        let arrow_id = arrow(&mut doc);
+        let b = step(&mut doc, 60.0);
+        assert_eq!(doc.step_number(a), Some(1));
+        assert_eq!(doc.step_number(b), Some(2));
+        assert_eq!(doc.step_number(arrow_id), None);
+    }
+
+    #[test]
+    fn crop_is_clamped() {
+        let mut doc = Document::new(800, 600);
+        doc.set_crop(Some(rect(-10.0, -10.0, 5000.0, 5000.0)));
+        assert_eq!(doc.crop(), Some(rect(0.0, 0.0, 800.0, 600.0)));
+    }
+
+    #[test]
+    fn crop_is_normalized_and_clamped() {
+        let mut doc = Document::new(800, 600);
+        doc.set_crop(Some(rect(300.0, 200.0, -100.0, -50.0)));
+        assert_eq!(doc.crop(), Some(rect(200.0, 150.0, 100.0, 50.0)));
+    }
+
+    #[test]
+    fn crop_outside_the_picture_is_none() {
+        let mut doc = Document::new(800, 600);
+        doc.set_crop(Some(rect(900.0, 10.0, 50.0, 50.0)));
+        assert_eq!(doc.crop(), None);
+        assert_eq!(doc.edit_count(), 0);
+    }
+
+    #[test]
+    fn crop_undoes() {
+        let mut doc = Document::new(800, 600);
+        doc.set_crop(Some(rect(10.0, 10.0, 100.0, 100.0)));
+        assert_eq!(doc.edit_count(), 1);
+        assert!(doc.undo());
+        assert_eq!(doc.crop(), None);
+        assert!(doc.redo());
+        assert_eq!(doc.crop(), Some(rect(10.0, 10.0, 100.0, 100.0)));
+    }
+
+    #[test]
+    fn hit_prefers_topmost() {
+        let mut doc = Document::new(800, 600);
+        let _below = doc.add(
+            ShapeKind::Box {
+                rect: rect(10.0, 10.0, 200.0, 200.0),
+            },
+            style(),
+        );
+        let above = doc.add(
+            ShapeKind::Box {
+                rect: rect(50.0, 50.0, 200.0, 200.0),
+            },
+            style(),
+        );
+        assert_eq!(doc.hit((120.0, 120.0), 4.0), Some((above, Handle::Move)));
+    }
+
+    #[test]
+    fn hit_arrow_end_handle() {
+        let mut doc = Document::new(800, 600);
+        let id = arrow(&mut doc);
+        assert_eq!(doc.hit((100.0, 101.0), 6.0), Some((id, Handle::End)));
+        assert_eq!(doc.hit((10.0, 9.0), 6.0), Some((id, Handle::Start)));
+        assert_eq!(doc.hit((55.0, 56.0), 6.0), Some((id, Handle::Move)));
+    }
+
+    #[test]
+    fn hit_misses_far() {
+        let mut doc = Document::new(800, 600);
+        arrow(&mut doc);
+        assert_eq!(doc.hit((150.0, 50.0), 6.0), None);
+        assert_eq!(doc.hit((100.0, 151.0), 6.0), None);
+    }
+
+    #[test]
+    fn hit_uses_the_picture_scale_for_stroke_width() {
+        // 4000 px long side: 4 px per unit; medium is 4 units = 16 px wide.
+        let mut doc = Document::new(4000, 3000);
+        let id = doc.add(
+            ShapeKind::Stroke {
+                brush: Brush::Pen,
+                points: vec![(0.0, 0.0), (100.0, 0.0)],
+            },
+            style(),
+        );
+        assert_eq!(doc.hit((50.0, 10.0), 3.0), Some((id, Handle::Move)));
+        let mut small = Document::new(1000, 750);
+        small.add(
+            ShapeKind::Stroke {
+                brush: Brush::Pen,
+                points: vec![(0.0, 0.0), (100.0, 0.0)],
+            },
+            style(),
+        );
+        assert_eq!(small.hit((50.0, 10.0), 3.0), None);
+    }
+
+    #[test]
+    fn drag_handle_moves_arrow_ends() {
+        let mut doc = Document::new(800, 600);
+        let id = arrow(&mut doc);
+        doc.drag_handle(id, Handle::End, (200.0, 150.0));
+        doc.drag_handle(id, Handle::Start, (20.0, 30.0));
+        assert_eq!(
+            doc.shapes()[0].kind,
+            ShapeKind::Arrow {
+                from: (20.0, 30.0),
+                to: (200.0, 150.0)
+            }
+        );
+    }
+
+    #[test]
+    fn drag_corner_keeps_the_opposite_corner_even_across_it() {
+        let mut doc = Document::new(800, 600);
+        let id = doc.add(
+            ShapeKind::Circle {
+                rect: rect(100.0, 100.0, 50.0, 50.0),
+            },
+            style(),
+        );
+        doc.drag_handle(id, Handle::Corner(0), (50.0, 60.0));
+        assert_eq!(
+            doc.shapes()[0].kind,
+            ShapeKind::Circle {
+                rect: rect(50.0, 60.0, 100.0, 90.0)
+            }
+        );
+        // Past the opposite corner: the rectangle flips but corner 2 stays put.
+        doc.drag_handle(id, Handle::Corner(0), (200.0, 220.0));
+        assert_eq!(
+            doc.shapes()[0].kind,
+            ShapeKind::Circle {
+                rect: rect(200.0, 220.0, -50.0, -70.0)
+            }
+        );
+        doc.drag_handle(id, Handle::Corner(0), (120.0, 130.0));
+        assert_eq!(
+            doc.shapes()[0].kind,
+            ShapeKind::Circle {
+                rect: rect(120.0, 130.0, 30.0, 20.0)
+            }
+        );
+    }
+
+    #[test]
+    fn drag_each_corner_pins_the_opposite_one() {
+        let base = rect(100.0, 100.0, 50.0, 40.0);
+        for corner in 0..4u8 {
+            let mut doc = Document::new(800, 600);
+            let id = doc.add(ShapeKind::Blur { rect: base }, style());
+            let opposite = base.corner((corner + 2) % 4);
+            doc.drag_handle(id, Handle::Corner(corner), (10.0, 20.0));
+            let ShapeKind::Blur { rect: r } = doc.shapes()[0].kind else {
+                panic!("still a blur");
+            };
+            assert_eq!(r.corner(corner), (10.0, 20.0), "corner {corner}");
+            assert_eq!(r.corner((corner + 2) % 4), opposite, "corner {corner}");
+        }
+    }
+
+    #[test]
+    fn move_by_translates_every_kind() {
+        let mut doc = Document::new(800, 600);
+        let s = doc.add(
+            ShapeKind::Stroke {
+                brush: Brush::Neon,
+                points: vec![(1.0, 2.0), (3.0, 4.0)],
+            },
+            style(),
+        );
+        let t = doc.add(
+            ShapeKind::Text {
+                at: (5.0, 6.0),
+                text: "hi".into(),
+            },
+            style(),
+        );
+        let l = doc.add(
+            ShapeKind::Line {
+                from: (0.0, 0.0),
+                to: (1.0, 1.0),
+            },
+            style(),
+        );
+        for id in [s, t, l] {
+            doc.move_by(id, 10.0, 20.0);
+        }
+        assert_eq!(
+            doc.shapes()[0].kind,
+            ShapeKind::Stroke {
+                brush: Brush::Neon,
+                points: vec![(11.0, 22.0), (13.0, 24.0)]
+            }
+        );
+        assert_eq!(
+            doc.shapes()[1].kind,
+            ShapeKind::Text {
+                at: (15.0, 26.0),
+                text: "hi".into()
+            }
+        );
+        assert_eq!(
+            doc.shapes()[2].kind,
+            ShapeKind::Line {
+                from: (10.0, 20.0),
+                to: (11.0, 21.0)
+            }
+        );
+    }
+
+    #[test]
+    fn restyle_undoes_and_clamps() {
+        let mut doc = Document::new(800, 600);
+        let id = arrow(&mut doc);
+        let loud = Style {
+            color: Rgba::from_hex("#0a84ff").unwrap(),
+            opacity: 1,
+            width_ix: 7,
+        };
+        doc.restyle(id, loud);
+        assert_eq!(doc.shapes()[0].style.opacity, 10);
+        assert_eq!(doc.shapes()[0].style.width_ix, 2);
+        assert_eq!(doc.shapes()[0].style.color, loud.color);
+        assert!(doc.undo());
+        assert_eq!(doc.shapes()[0].style, style());
+    }
+
+    #[test]
+    fn add_clamps_the_style() {
+        let mut doc = Document::new(800, 600);
+        doc.add(
+            ShapeKind::Step { at: (1.0, 1.0) },
+            Style {
+                opacity: 0,
+                ..style()
+            },
+        );
+        assert_eq!(doc.shapes()[0].style.opacity, 10);
+    }
+}
