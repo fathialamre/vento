@@ -9,6 +9,7 @@ pub mod color;
 pub mod doc;
 pub mod mosaic;
 pub mod render;
+pub mod save;
 pub mod shape;
 pub mod text;
 pub mod units;
