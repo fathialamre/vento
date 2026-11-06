@@ -2,6 +2,7 @@
 //! the layout of the picture inside its frame. This is data and geometry
 //! only; the renderer paints a [`Fill`].
 
+use super::MAX_PIXELS;
 use super::color::Rgba;
 use super::units::unit_px;
 
@@ -294,12 +295,21 @@ pub struct Frame {
     pub pic_y: u32,
 }
 
-/// The frame for a `pic_w` by `pic_h` picture. Without a background the
-/// frame is the picture. With one, padding is `padding` reference units of
-/// the picture's long side. `Auto` adds it on every side; a fixed aspect
-/// takes the smallest frame of that ratio with at least the padding on
-/// every side. The picture is centred, rounding down.
+/// The frame for a `pic_w` by `pic_h` picture, with the reference unit
+/// taken from that picture's own long side. See [`layout_with_unit`].
 pub fn layout(pic_w: u32, pic_h: u32, bg: Option<&Background>) -> Frame {
+    layout_with_unit(pic_w, pic_h, bg, unit_px(pic_w.max(pic_h)))
+}
+
+/// The frame for a `pic_w` by `pic_h` picture when one reference unit is
+/// `unit` pixels (the renderer passes the unit of the uncropped picture, so
+/// a crop does not change the padding's weight). Without a background the
+/// frame is the picture. With one, padding is `padding` units. `Auto` adds
+/// it on every side; a fixed aspect takes the smallest frame of that ratio
+/// with at least the padding on every side, unless that frame would be
+/// larger than twice [`MAX_PIXELS`], when the `Auto` frame is used instead.
+/// The picture is centred, rounding down.
+pub fn layout_with_unit(pic_w: u32, pic_h: u32, bg: Option<&Background>, unit: f32) -> Frame {
     let Some(bg) = bg else {
         return Frame {
             width: pic_w,
@@ -308,7 +318,7 @@ pub fn layout(pic_w: u32, pic_h: u32, bg: Option<&Background>) -> Frame {
             pic_y: 0,
         };
     };
-    let pad = (bg.padding as f32 * unit_px(pic_w.max(pic_h))).round() as u64;
+    let pad = (bg.padding as f32 * unit).round() as u64;
     let need_w = pic_w as u64 + 2 * pad;
     let need_h = pic_h as u64 + 2 * pad;
     let (width, height) = match bg.aspect.ratio() {
@@ -316,7 +326,12 @@ pub fn layout(pic_w: u32, pic_h: u32, bg: Option<&Background>) -> Frame {
         Some((rw, rh)) => {
             // Whole-number arithmetic keeps exact ratios exact.
             let width = need_w.max((need_h * rw).div_ceil(rh));
-            (width, (width * rh + rw / 2) / rw)
+            let height = (width * rh + rw / 2) / rw;
+            if width.saturating_mul(height) > 2 * MAX_PIXELS {
+                (need_w, need_h)
+            } else {
+                (width, height)
+            }
         }
     };
     Frame {
@@ -561,6 +576,36 @@ mod tests {
         assert_eq!((f.width, f.height), (1483, 1112));
         assert_eq!(f.pic_x, (1483 - 400) / 2);
         assert_eq!(f.pic_y, 56);
+    }
+
+    #[test]
+    fn huge_fixed_aspect_falls_back_to_auto() {
+        let square = Background {
+            aspect: Aspect::Square,
+            ..Background::default()
+        };
+        let auto = Background::default();
+        // A square frame round a 40000x1000 strip would be about 2 billion
+        // pixels.
+        assert_eq!(
+            layout(40000, 1000, Some(&square)),
+            layout(40000, 1000, Some(&auto))
+        );
+        // An ordinary picture still gets its square.
+        let f = layout(1000, 600, Some(&square));
+        assert_eq!(f.width, f.height);
+    }
+
+    #[test]
+    fn layout_with_unit_uses_the_given_unit() {
+        let bg = Background::default();
+        // A 400x300 crop of a 2000 px picture: 56 units of 2 px each.
+        let f = layout_with_unit(400, 300, Some(&bg), 2.0);
+        assert_eq!((f.width, f.height, f.pic_x, f.pic_y), (624, 524, 112, 112));
+        assert_eq!(
+            layout_with_unit(1000, 600, Some(&bg), unit_px(1000)),
+            layout(1000, 600, Some(&bg))
+        );
     }
 
     #[test]
