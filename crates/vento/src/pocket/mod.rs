@@ -55,6 +55,7 @@ use vento_core::i18n::{fill, tr, with_language};
 use vento_core::news::{Stage, Tone};
 use vento_core::pocket::{ItemSource, Pocket, PocketItem, pocket_dir, pocket_path};
 use vento_core::pocket_zone::{IslandState, Presence};
+use vento_core::screenshots::OwnWrites;
 use vento_core::settings::{
     IslandMode, IslandPlace, IslandShape, IslandSpot, PocketView, Settings, ShimmerEvery,
     ShimmerStyle,
@@ -645,6 +646,9 @@ pub struct PocketController {
     selected: RefCell<Vec<u64>>,
     /// Presses on the tiles, the rows, "Drag N" and "Drag all".
     latch: PressLatch,
+    /// The files vento wrote itself, shared with the screenshots so they
+    /// raise no card.
+    own_writes: Rc<RefCell<OwnWrites>>,
     /// Items taken out whose files wait to go to the Trash.
     pending: PendingTrash,
     /// The Undo on offer, and when the offer ends.
@@ -804,6 +808,7 @@ impl PocketController {
             (home, s.island_spot(key.as_deref()))
         };
         let (clip_platform, clip_settings) = (platform.clone(), settings.clone());
+        let own_writes = Rc::new(RefCell::new(OwnWrites::new()));
         let controller = Rc::new_cyclic(|this| Self {
             platform,
             settings,
@@ -841,7 +846,8 @@ impl PocketController {
             last_cursor: Cell::new(None),
             pointer_in: Cell::new(false),
             clip: Self::clip_history(clip_platform, &clip_settings, this.clone()),
-            shots: Self::screenshots(&clip_settings, this.clone()),
+            shots: Self::screenshots(&clip_settings, own_writes.clone(), this.clone()),
+            own_writes,
             on_shots_changed: RefCell::new(None),
             view: Cell::new(View::Pocket),
             clip_view,
@@ -913,10 +919,15 @@ impl PocketController {
 
     /// The screenshots, refreshing the island through `this` when a listing
     /// changes them, and showing the card for a new one.
-    fn screenshots(settings: &RefCell<Settings>, this: Weak<Self>) -> Rc<ShotsController> {
+    fn screenshots(
+        settings: &RefCell<Settings>,
+        own: Rc<RefCell<OwnWrites>>,
+        this: Weak<Self>,
+    ) -> Rc<ShotsController> {
         let on_new = this.clone();
         ShotsController::new(
             settings,
+            own,
             Box::new(move || {
                 if let Some(c) = this.upgrade() {
                     c.refresh();
@@ -2526,6 +2537,29 @@ impl PocketController {
     pub fn add(&self, paths: Vec<PathBuf>, pin_open_for: Duration) {
         self.add_dropped(Dropped::Files(paths));
         self.pin_until.set(Some(Instant::now() + pin_open_for));
+    }
+
+    /// Adds a PNG picture from `bytes`, as dropping it on the island would,
+    /// and keeps the island open for `pin_open_for` to show it. A picture
+    /// the Pocket already saved is skipped silently.
+    #[expect(
+        dead_code,
+        reason = "the Markup editor calls this from its save (Task 13)"
+    )]
+    pub fn add_png(&self, bytes: Vec<u8>, pin_open_for: Duration) {
+        self.add_dropped(Dropped::Image { bytes, ext: "png" });
+        self.pin_until.set(Some(Instant::now() + pin_open_for));
+    }
+
+    /// The files vento wrote itself lately. Mark a file written into the
+    /// screenshot folder here, so it is listed but raises no new-screenshot
+    /// card.
+    #[expect(
+        dead_code,
+        reason = "the Markup editor calls this from its save (Task 13)"
+    )]
+    pub fn own_writes(&self) -> Rc<RefCell<OwnWrites>> {
+        self.own_writes.clone()
     }
 
     /// Adds what was dropped on the island. Files already in the Pocket, and

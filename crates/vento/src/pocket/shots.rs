@@ -17,8 +17,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use log::{debug, warn};
 use slint::{Timer, TimerMode};
 use vento_core::screenshots::{
-    FileFacts, SETTLE, SHOT_DAYS, Settler, Shot, dims_of, grant_path, is_shot_candidate,
-    load_grant, new_shots, recent, save_grant, wait_for_open,
+    FileFacts, OwnWrites, SETTLE, SHOT_DAYS, Settler, Shot, dims_of, grant_path, is_shot_candidate,
+    load_grant, new_shots, recent, save_grant, wait_for_open, without_own,
 };
 use vento_core::settings::Settings;
 use vento_platform::{
@@ -176,6 +176,8 @@ pub(super) struct ShotsController {
     /// Another listing was asked for while one ran.
     again: Cell<bool>,
     settler: RefCell<Settler>,
+    /// The files vento wrote itself, which are never new shots.
+    own: Rc<RefCell<OwnWrites>>,
     /// The folder's files already settled, or there at its first listing,
     /// which are never new; `None` before the first listing.
     seen: RefCell<Option<HashSet<PathBuf>>>,
@@ -210,17 +212,22 @@ impl ShotsController {
     /// new screenshot once it is saved.
     pub(super) fn new(
         settings: &RefCell<Settings>,
+        own: Rc<RefCell<OwnWrites>>,
         on_change: Box<dyn Fn()>,
         on_new: Box<dyn Fn(PathBuf)>,
     ) -> Rc<Self> {
-        let controller = Self::build(on_change, on_new);
+        let controller = Self::build(own, on_change, on_new);
         MAIN_SHOTS.with(|slot| *slot.borrow_mut() = Rc::downgrade(&controller));
         controller.launch(settings.borrow().screenshots);
         controller
     }
 
     /// The controller, off, over the system's folder.
-    fn build(on_change: Box<dyn Fn()>, on_new: Box<dyn Fn(PathBuf)>) -> Rc<Self> {
+    fn build(
+        own: Rc<RefCell<OwnWrites>>,
+        on_change: Box<dyn Fn()>,
+        on_new: Box<dyn Fn(PathBuf)>,
+    ) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             access: Cell::new(Access::Off),
             folder: RefCell::new(PathBuf::new()),
@@ -229,6 +236,7 @@ impl ShotsController {
             listing: Cell::new(None),
             again: Cell::new(false),
             settler: RefCell::new(Settler::new()),
+            own,
             seen: RefCell::new(None),
             shots: RefCell::new(Vec::new()),
             hidden: RefCell::new(HashSet::new()),
@@ -554,6 +562,8 @@ impl ShotsController {
                 // A path not seen before whose file was written a while ago
                 // was renamed, copied or moved in: not new.
                 let fresh = new_shots(seen, &shots, now_unix);
+                // What vento wrote itself is listed, but raises no card.
+                let fresh = without_own(fresh, &self.own.borrow(), at);
                 seen.extend(done.iter().cloned());
                 fresh.into_iter().next()
             }
@@ -624,10 +634,11 @@ impl ShotsController {
     fn with_fake(
         settings: &RefCell<Settings>,
         fake: Fake,
+        own: Rc<RefCell<OwnWrites>>,
         on_change: Box<dyn Fn()>,
         on_new: Box<dyn Fn(PathBuf)>,
     ) -> Rc<Self> {
-        let controller = Self::build(on_change, on_new);
+        let controller = Self::build(own, on_change, on_new);
         *controller.fake.borrow_mut() = Some(fake);
         controller.launch(settings.borrow().screenshots);
         controller
@@ -684,6 +695,7 @@ mod tests {
         c: Rc<ShotsController>,
         changes: Rc<Cell<u32>>,
         news: Rc<RefCell<Vec<PathBuf>>>,
+        own: Rc<RefCell<OwnWrites>>,
     }
 
     fn rig(on: bool, folder: &Path, protected: bool, grant: &Path) -> Rig {
@@ -693,6 +705,7 @@ mod tests {
         });
         let changes = Rc::new(Cell::new(0));
         let news = Rc::new(RefCell::new(Vec::new()));
+        let own = Rc::new(RefCell::new(OwnWrites::new()));
         let (ch, nw) = (changes.clone(), news.clone());
         let c = ShotsController::with_fake(
             &settings,
@@ -702,10 +715,16 @@ mod tests {
                 grant: grant.to_path_buf(),
                 mark: fake_mark,
             },
+            own.clone(),
             Box::new(move || ch.set(ch.get() + 1)),
             Box::new(move |p| nw.borrow_mut().push(p)),
         );
-        Rig { c, changes, news }
+        Rig {
+            c,
+            changes,
+            news,
+            own,
+        }
     }
 
     fn paths(c: &ShotsController) -> Vec<PathBuf> {
@@ -748,6 +767,33 @@ mod tests {
         r.c.scan_sync(t0 + 2000 * MS);
         assert_eq!(*r.news.borrow(), [shot]);
         assert_eq!(r.c.count(), 1);
+    }
+
+    #[test]
+    fn a_file_vento_wrote_is_listed_but_raises_no_card() {
+        let dir = tempfile::tempdir().unwrap();
+        let grant = dir.path().join("grant.json");
+        let folder = dir.path().join("shots");
+        fs::create_dir(&folder).unwrap();
+        let r = rig(true, &folder, false, &grant);
+        let t0 = Instant::now();
+        r.c.scan_sync(t0);
+
+        let mine = folder.join("Screenshot A (edited).png");
+        r.own.borrow_mut().mark(mine.clone(), t0);
+        fs::write(&mine, b"picture").unwrap();
+        r.c.scan_sync(t0 + 100 * MS);
+        r.c.scan_sync(t0 + 100 * MS + SETTLE);
+        assert_eq!(paths(&r.c), std::slice::from_ref(&mine));
+        assert!(r.news.borrow().is_empty(), "no card for vento's own file");
+
+        // A real screenshot at the same time still raises it, even when it
+        // is older than the file vento wrote.
+        let theirs = folder.join("Screenshot B.png");
+        fs::write(&theirs, b"picture").unwrap();
+        r.c.scan_sync(t0 + 1000 * MS);
+        r.c.scan_sync(t0 + 1000 * MS + SETTLE);
+        assert_eq!(*r.news.borrow(), [theirs]);
     }
 
     #[test]
@@ -1142,6 +1188,7 @@ mod tests {
                 grant,
                 mark: fake_mark,
             },
+            Rc::default(),
             Box::new(move || {
                 let moved = t.borrow_mut().take();
                 if let (Some(c), Some(dir)) = (s.borrow().upgrade(), moved) {
