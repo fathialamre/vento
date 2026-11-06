@@ -249,6 +249,7 @@ fn action_error_text(action: ActionId, reason: &str) -> String {
         ActionId::Pdf => tr("Couldn't open the PDF: {reason}"),
         ActionId::Share => tr("Couldn't share: {reason}"),
         ActionId::Rename => tr("Couldn't rename: {reason}"),
+        ActionId::Markup => tr("Couldn't open the picture: {reason}"),
     };
     fill(&template, &[("reason", reason)])
 }
@@ -640,6 +641,7 @@ impl Executor {
             ActionId::Pdf => warn!("PDF is handled by the PDF controller"),
             ActionId::Share => self.share(paths, target, at),
             ActionId::Rename => warn!("Rename is handled by the rename controller"),
+            ActionId::Markup => warn!("Markup is handled by the Markup controller"),
             ActionId::Convert => match format {
                 Some(format) => self.convert(paths, format, at),
                 None if ring_formats(&paths, &vento_platform::convert_targets()).is_empty() => {
@@ -1490,6 +1492,7 @@ mod tests {
                 "Couldn't open the PDF: no folder to open",
                 "Couldn't share: no folder to open",
                 "Couldn't rename: no folder to open",
+                "Couldn't open the picture: no folder to open",
             ]
         );
         vento_core::i18n::with_language("ar", || {

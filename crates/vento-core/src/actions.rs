@@ -37,12 +37,14 @@ pub enum ActionId {
     Share,
     /// Open a window to rename the dragged items in a batch.
     Rename,
+    /// Open a window to mark up the dragged picture.
+    Markup,
 }
 
 impl ActionId {
     /// Every action, in the order the settings list offers the ones not yet
     /// placed.
-    pub const ALL: [ActionId; 12] = [
+    pub const ALL: [ActionId; 13] = [
         ActionId::Pocket,
         ActionId::Copy,
         ActionId::Move,
@@ -55,6 +57,7 @@ impl ActionId {
         ActionId::Pdf,
         ActionId::Share,
         ActionId::Rename,
+        ActionId::Markup,
     ];
 
     /// Whether this platform can run the action. PDF pages need the system's
@@ -93,6 +96,7 @@ impl ActionId {
             ActionId::Pdf => "pdf",
             ActionId::Share => "share",
             ActionId::Rename => "rename",
+            ActionId::Markup => "markup",
         }
     }
 
@@ -111,6 +115,7 @@ impl ActionId {
             ActionId::Pdf => tr("PDF"),
             ActionId::Share => tr("Share"),
             ActionId::Rename => tr("Rename"),
+            ActionId::Markup => tr("Markup"),
         }
     }
 
@@ -129,6 +134,7 @@ impl ActionId {
             "pdf" => Some(ActionId::Pdf),
             "share" => Some(ActionId::Share),
             "rename" => Some(ActionId::Rename),
+            "markup" => Some(ActionId::Markup),
             _ => None,
         }
     }
@@ -220,7 +226,24 @@ mod tests {
         assert_eq!(ActionId::from_key("rename"), Some(ActionId::Rename));
         assert!(!ActionId::Rename.takes_ring());
         assert!(ActionId::Rename.available());
-        assert_eq!(ActionId::ALL.last(), Some(&ActionId::Rename));
+    }
+
+    #[test]
+    fn markup_key_round_trips() {
+        assert_eq!(ActionId::Markup.key(), "markup");
+        assert_eq!(ActionId::Markup.label(), "Markup");
+        assert_eq!(ActionId::from_key("markup"), Some(ActionId::Markup));
+        assert!(!ActionId::Markup.takes_ring());
+        assert!(ActionId::Markup.available());
+        assert_eq!(ActionId::ALL.last(), Some(&ActionId::Markup));
+    }
+
+    #[test]
+    fn all_has_thirteen() {
+        assert_eq!(ActionId::ALL.len(), 13);
+        for (i, a) in ActionId::ALL.iter().enumerate() {
+            assert!(!ActionId::ALL[..i].contains(a), "{a:?} listed twice");
+        }
     }
 
     #[test]
@@ -256,7 +279,8 @@ mod tests {
                     "تحويل",
                     "\u{200f}PDF",
                     "مشاركة",
-                    "إعادة تسمية"
+                    "إعادة تسمية",
+                    "التعليم"
                 ]
             );
             assert_eq!(ActionId::Move.label(), "نقل");

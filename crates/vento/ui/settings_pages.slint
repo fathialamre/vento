@@ -763,6 +763,9 @@ export component WheelPage inherits VerticalLayout {
     in property <int> wheel-layout;
     in property <[ActionRow]> actions;
     in property <int> shown-actions;
+    // The last switch-on was refused because the wheel is full; the note
+    // shows until the next change to the list.
+    in property <bool> wheel-full;
     callback layout-chosen(int);
     callback action-toggled(int, bool);
     callback action-moved(int, int);
@@ -798,6 +801,10 @@ export component WheelPage inherits VerticalLayout {
             toggled(i, on) => { root.action-toggled(i, on); }
             moved(from, to) => { root.action-moved(from, to); }
         }
+    }
+
+    if root.wheel-full: RowError {
+        text: @tr("The wheel holds 12 actions. Turn one off first.");
     }
 }
 

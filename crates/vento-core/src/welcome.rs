@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use directories::ProjectDirs;
 
 use crate::actions::ActionId;
+use crate::geometry::MAX_ACTIONS;
 use crate::i18n::{self, tr};
 use crate::paths::PathFormat;
 use crate::settings::{IslandMode, Settings};
@@ -72,7 +73,9 @@ impl Preset {
             Preset::Essentials => &[Pocket, Copy, Move, CopyPath, Terminal],
             Preset::Developer => &[Pocket, Copy, Move, CopyPath, Terminal, Archive, Info],
             Preset::Designer => &[Pocket, Copy, Move, Convert, Pdf, Share, Info],
-            Preset::Everything => &ActionId::ALL,
+            // The wheel holds 12 cells, so Everything stops before the 13th
+            // action, Markup; it stays one switch away in the Wheel page.
+            Preset::Everything => &ActionId::ALL[..MAX_ACTIONS],
         };
         list.iter().copied().filter(|a| a.available()).collect()
     }
@@ -224,6 +227,16 @@ mod tests {
             assert_eq!(s.hidden_actions, rest);
             assert_eq!(preset_of(&s), Some(p));
         }
+    }
+
+    #[test]
+    fn everything_fits_the_wheel_without_markup() {
+        let all = Preset::Everything.actions();
+        assert!(all.len() <= MAX_ACTIONS);
+        assert!(!all.contains(&ActionId::Markup));
+        let mut s = Settings::default();
+        apply_preset(&mut s, Preset::Everything);
+        assert!(s.action_rows().contains(&(ActionId::Markup, false)));
     }
 
     #[test]

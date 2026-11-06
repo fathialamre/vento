@@ -121,6 +121,8 @@ export component SettingsWindow inherits Window {
     // The wheel's actions, the shown ones first, and how many are shown.
     in property <[ActionRow]> actions;
     in property <int> shown-actions;
+    // The last switch-on in the Wheel page was refused: the wheel is full.
+    in property <bool> wheel-full;
     // 0 Control, 1 Option, 2 Shift, 3 Command, called by `trigger-names`:
     // the Mac's names on a Mac, the platform's elsewhere.
     in property <[string]> trigger-names;
@@ -469,6 +471,7 @@ export component SettingsWindow inherits Window {
                                 wheel-layout: root.wheel-layout;
                                 actions: root.actions;
                                 shown-actions: root.shown-actions;
+                                wheel-full: root.wheel-full;
                                 layout-chosen(i) => { root.layout-chosen(i); }
                                 action-toggled(i, on) => { root.action-toggled(i, on); }
                                 action-moved(from, to) => { root.action-moved(from, to); }

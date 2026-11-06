@@ -13,6 +13,9 @@ use crate::actions::ActionId;
 use crate::awake;
 use crate::durable;
 use crate::geometry::{Layout, MAX_ACTIONS};
+use crate::markup::background::{Aspect, Preset, Shadow};
+use crate::markup::color::{Recent, Rgba};
+use crate::markup::shape::Brush;
 use crate::paths::PathFormat;
 use crate::rename::{Order, OrderBy, RenameMemory, Rule};
 use crate::trigger::{Modifier, Modifiers};
@@ -318,6 +321,160 @@ pub fn clamp_glass(v: u32) -> u32 {
     (v + GLASS_STEP / 2) / GLASS_STEP * GLASS_STEP
 }
 
+/// The tools Markup remembers, by settings key.
+const MARKUP_TOOLS: [&str; 10] = [
+    "select", "crop", "brush", "arrow", "box", "circle", "line", "step", "text", "blur",
+];
+
+/// What the Markup window remembers between windows and restarts: the last
+/// tool, brush, colour, opacity and line width, the recent colours and the
+/// Background panel's choices. Whether the background is on and its random
+/// seed are not remembered. Stored as flat `markup_*` keys; an invalid value
+/// reads as its default and a number is kept within its range.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MarkupPrefs {
+    /// The tool the window opens on: `"select"`, `"crop"`, `"brush"`,
+    /// `"arrow"`, `"box"`, `"circle"`, `"line"`, `"step"`, `"text"` or
+    /// `"blur"`.
+    pub tool: String,
+    /// The brush kind: `"pen"`, `"marker"`, `"highlighter"`, `"pencil"` or
+    /// `"neon"`.
+    pub brush: String,
+    /// The drawing colour, lower-case `#rrggbb`.
+    pub color: String,
+    /// Opacity in percent, 10..=100.
+    pub opacity: u8,
+    /// The line width step: 0 (thin), 1 (medium) or 2 (thick).
+    pub width: u8,
+    /// The recently used colours, newest first, `#rrggbb`, at most four.
+    pub recent: Vec<String>,
+    /// The Background panel's preset: `"random"`, `"sunset"`, `"sky"`,
+    /// `"ocean"`, `"peach"`, `"pastel"`, `"graphite"` or `"vento"`.
+    pub bg_preset: String,
+    /// The background's padding in reference units, 16..=120.
+    pub bg_padding: u8,
+    /// The picture's corner radius in reference units, 0..=32.
+    pub bg_corners: u8,
+    /// The picture's shadow: `"none"`, `"soft"` or `"deep"`.
+    pub bg_shadow: String,
+    /// The background's shape: `"auto"`, `"16:9"`, `"1:1"` or `"4:3"`.
+    pub bg_aspect: String,
+}
+
+impl Default for MarkupPrefs {
+    fn default() -> Self {
+        MarkupPrefs {
+            tool: "arrow".to_owned(),
+            brush: "pen".to_owned(),
+            color: "#ff6a1a".to_owned(),
+            opacity: 100,
+            width: 1,
+            recent: Recent::default().0.iter().map(Rgba::to_hex).collect(),
+            bg_preset: "random".to_owned(),
+            bg_padding: 56,
+            bg_corners: 12,
+            bg_shadow: "soft".to_owned(),
+            bg_aspect: "auto".to_owned(),
+        }
+    }
+}
+
+/// The `markup_*` keys as they sit in the file: any TOML value, so a
+/// wrong-typed one reads as its default instead of failing the whole file.
+struct RawMarkup {
+    tool: toml::Value,
+    brush: toml::Value,
+    color: toml::Value,
+    opacity: toml::Value,
+    width: toml::Value,
+    recent: toml::Value,
+    bg_preset: toml::Value,
+    bg_padding: toml::Value,
+    bg_corners: toml::Value,
+    bg_shadow: toml::Value,
+    bg_aspect: toml::Value,
+}
+
+impl From<&MarkupPrefs> for RawMarkup {
+    fn from(m: &MarkupPrefs) -> Self {
+        let text = |s: &str| toml::Value::String(s.to_owned());
+        let number = |n: u8| toml::Value::Integer(i64::from(n));
+        RawMarkup {
+            tool: text(&m.tool),
+            brush: text(&m.brush),
+            color: text(&m.color),
+            opacity: number(m.opacity),
+            width: number(m.width),
+            recent: toml::Value::Array(m.recent.iter().map(|c| text(c)).collect()),
+            bg_preset: text(&m.bg_preset),
+            bg_padding: number(m.bg_padding),
+            bg_corners: number(m.bg_corners),
+            bg_shadow: text(&m.bg_shadow),
+            bg_aspect: text(&m.bg_aspect),
+        }
+    }
+}
+
+impl From<RawMarkup> for MarkupPrefs {
+    fn from(raw: RawMarkup) -> Self {
+        let d = MarkupPrefs::default();
+        // The string when it is one of `valid`, else the default.
+        let choice =
+            |v: &toml::Value, valid: &dyn Fn(&str) -> bool, default: String| match v.as_str() {
+                Some(s) if valid(s) => s.to_owned(),
+                _ => default,
+            };
+        let colour = |s: &str| Rgba::from_hex(s).map(|c| c.to_hex());
+        // The number kept within `lo..=hi`; the default for a non-number.
+        let number = |v: &toml::Value, lo: i64, hi: i64, default: u8| match v.as_integer() {
+            Some(n) => n.clamp(lo, hi) as u8,
+            None => default,
+        };
+        let mut recent: Vec<String> = raw
+            .recent
+            .as_array()
+            .map(|list| {
+                list.iter()
+                    .filter_map(|c| c.as_str().and_then(colour))
+                    .take(Recent::default().0.len())
+                    .collect()
+            })
+            .unwrap_or_default();
+        if recent.is_empty() {
+            recent = d.recent.clone();
+        }
+        MarkupPrefs {
+            tool: choice(&raw.tool, &|s| MARKUP_TOOLS.contains(&s), d.tool),
+            brush: choice(&raw.brush, &|s| Brush::from_key(s).is_some(), d.brush),
+            color: raw
+                .color
+                .as_str()
+                .and_then(colour)
+                .unwrap_or_else(|| d.color.clone()),
+            opacity: number(&raw.opacity, 10, 100, d.opacity),
+            width: number(&raw.width, 0, 2, d.width),
+            recent,
+            bg_preset: choice(
+                &raw.bg_preset,
+                &|s| Preset::from_key(s).is_some(),
+                d.bg_preset,
+            ),
+            bg_padding: number(&raw.bg_padding, 16, 120, d.bg_padding),
+            bg_corners: number(&raw.bg_corners, 0, 32, d.bg_corners),
+            bg_shadow: choice(
+                &raw.bg_shadow,
+                &|s| Shadow::from_key(s).is_some(),
+                d.bg_shadow,
+            ),
+            bg_aspect: choice(
+                &raw.bg_aspect,
+                &|s| Aspect::from_key(s).is_some(),
+                d.bg_aspect,
+            ),
+        }
+    }
+}
+
 /// User-configurable behaviour of the wheel.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
@@ -451,6 +608,8 @@ pub struct Settings {
     /// The rules and list order the Rename window last used; it opens on
     /// them. Saved in the `[rename]` table.
     pub rename: RenameMemory,
+    /// What the Markup window remembers; see [`MarkupPrefs`].
+    pub markup: MarkupPrefs,
 }
 
 /// The most folders that can be pinned to the move ring.
@@ -545,6 +704,7 @@ impl Default for Settings {
             welcome_done: true,
             check_for_updates: true,
             rename: RenameMemory::default(),
+            markup: MarkupPrefs::default(),
         }
     }
 }
@@ -607,6 +767,18 @@ struct RawSettings {
     pdf_image_dpi: u32,
     welcome_done: bool,
     check_for_updates: bool,
+    /// The Markup window's remembered choices, flat; see [`MarkupPrefs`].
+    markup_tool: toml::Value,
+    markup_brush: toml::Value,
+    markup_color: toml::Value,
+    markup_opacity: toml::Value,
+    markup_width: toml::Value,
+    markup_recent: toml::Value,
+    markup_bg_preset: toml::Value,
+    markup_bg_padding: toml::Value,
+    markup_bg_corners: toml::Value,
+    markup_bg_shadow: toml::Value,
+    markup_bg_aspect: toml::Value,
     rename: RawRename,
 }
 
@@ -727,6 +899,7 @@ impl Default for RawSettings {
 
 impl From<&Settings> for RawSettings {
     fn from(s: &Settings) -> Self {
+        let markup = RawMarkup::from(&s.markup);
         RawSettings {
             layout: s.layout,
             trigger: s.trigger,
@@ -777,6 +950,17 @@ impl From<&Settings> for RawSettings {
             pdf_image_dpi: s.pdf_image_dpi,
             welcome_done: s.welcome_done,
             check_for_updates: s.check_for_updates,
+            markup_tool: markup.tool,
+            markup_brush: markup.brush,
+            markup_color: markup.color,
+            markup_opacity: markup.opacity,
+            markup_width: markup.width,
+            markup_recent: markup.recent,
+            markup_bg_preset: markup.bg_preset,
+            markup_bg_padding: markup.bg_padding,
+            markup_bg_corners: markup.bg_corners,
+            markup_bg_shadow: markup.bg_shadow,
+            markup_bg_aspect: markup.bg_aspect,
             rename: RawRename::from(&s.rename),
         }
     }
@@ -898,6 +1082,19 @@ impl From<RawSettings> for Settings {
             welcome_done: raw.welcome_done,
             check_for_updates: raw.check_for_updates,
             rename: raw.rename.into(),
+            markup: MarkupPrefs::from(RawMarkup {
+                tool: raw.markup_tool,
+                brush: raw.markup_brush,
+                color: raw.markup_color,
+                opacity: raw.markup_opacity,
+                width: raw.markup_width,
+                recent: raw.markup_recent,
+                bg_preset: raw.markup_bg_preset,
+                bg_padding: raw.markup_bg_padding,
+                bg_corners: raw.markup_bg_corners,
+                bg_shadow: raw.markup_bg_shadow,
+                bg_aspect: raw.markup_bg_aspect,
+            }),
         }
     }
 }
@@ -1314,6 +1511,143 @@ mod tests {
     fn rename_is_not_on_the_default_wheel() {
         assert!(!Settings::default().actions.contains(&ActionId::Rename));
         assert_eq!(Settings::default().rename, RenameMemory::default());
+    }
+
+    #[test]
+    fn markup_off_by_default() {
+        let s = Settings::default();
+        assert!(!s.actions.contains(&ActionId::Markup));
+        assert!(s.action_rows().contains(&(ActionId::Markup, false)));
+        let (_dir, p) = write_temp("actions = [\"copy\", \"markup\"]\n");
+        assert_eq!(
+            Settings::load(&p).actions,
+            [ActionId::Copy, ActionId::Markup]
+        );
+    }
+
+    #[test]
+    fn thirteenth_action_refused() {
+        let mut s = Settings::default();
+        // Whether or not this platform offers all of them, the rule is about
+        // the count: twelve shown is full.
+        let mut rows: Vec<(ActionId, bool)> = ActionId::ALL
+            .iter()
+            .map(|a| (*a, *a != ActionId::Markup))
+            .collect();
+        assert!(s.set_action_rows(&rows), "twelve fit");
+        assert_eq!(s.actions.len(), MAX_ACTIONS);
+        let before = s.clone();
+        rows.last_mut().unwrap().1 = true;
+        assert!(!s.set_action_rows(&rows), "a thirteenth is refused");
+        assert_eq!(s, before, "a refused change leaves the settings alone");
+        // Turning one off first makes room.
+        rows[0].1 = false;
+        assert!(s.set_action_rows(&rows));
+        assert!(s.actions.contains(&ActionId::Markup));
+    }
+
+    #[test]
+    fn markup_prefs_defaults() {
+        let m = Settings::default().markup;
+        assert_eq!(m, MarkupPrefs::default());
+        assert_eq!(
+            (m.tool.as_str(), m.brush.as_str(), m.color.as_str()),
+            ("arrow", "pen", "#ff6a1a")
+        );
+        assert_eq!((m.opacity, m.width), (100, 1));
+        assert_eq!(m.recent, ["#ff6a1a", "#e5484d", "#f5c400", "#0a84ff"]);
+        assert_eq!(
+            (
+                m.bg_preset.as_str(),
+                m.bg_shadow.as_str(),
+                m.bg_aspect.as_str()
+            ),
+            ("random", "soft", "auto")
+        );
+        assert_eq!((m.bg_padding, m.bg_corners), (56, 12));
+        // A file without any of the keys reads as the defaults.
+        assert_eq!(parse("").markup, m);
+    }
+
+    #[test]
+    fn markup_prefs_clamp() {
+        let m = parse("markup_opacity = 0\nmarkup_bg_padding = 500\nmarkup_color = \"red\"").markup;
+        assert_eq!(m.opacity, 10);
+        assert_eq!(m.bg_padding, 120);
+        assert_eq!(m.color, "#ff6a1a");
+        let m = parse(
+            "markup_opacity = 1000\nmarkup_width = 9\nmarkup_bg_padding = 0\nmarkup_bg_corners = 99",
+        )
+        .markup;
+        assert_eq!(
+            (m.opacity, m.width, m.bg_padding, m.bg_corners),
+            (100, 2, 16, 32)
+        );
+        let m = parse("markup_opacity = -5\nmarkup_width = -1\nmarkup_bg_corners = -3").markup;
+        assert_eq!((m.opacity, m.width, m.bg_corners), (10, 0, 0));
+    }
+
+    #[test]
+    fn markup_prefs_unknown_values_fall_back() {
+        let m = parse(
+            "markup_tool = \"laser\"\nmarkup_brush = \"chalk\"\nmarkup_bg_preset = \"lava\"\n\
+             markup_bg_shadow = \"huge\"\nmarkup_bg_aspect = \"3:2\"",
+        )
+        .markup;
+        assert_eq!(m, MarkupPrefs::default());
+        let m = parse("markup_tool = \"blur\"\nmarkup_color = \"#ABCDEF\"").markup;
+        assert_eq!((m.tool.as_str(), m.color.as_str()), ("blur", "#abcdef"));
+    }
+
+    #[test]
+    fn wrong_typed_markup_keys_keep_the_rest_of_the_file() {
+        let s = parse(
+            "pdf_image_dpi = 150\nmarkup_tool = 5\nmarkup_opacity = \"x\"\nmarkup_recent = \"x\"\nmarkup_bg_padding = 3.5",
+        );
+        assert_eq!(s.markup, MarkupPrefs::default());
+        assert_eq!(s.pdf_image_dpi, 150);
+    }
+
+    #[test]
+    fn markup_recent_keeps_four_valid_colours() {
+        let m = parse(
+            "markup_recent = [\"#111111\", \"nope\", \"#222222\", \"#333333\", \"#444444\", \"#555555\"]",
+        )
+        .markup;
+        assert_eq!(m.recent, ["#111111", "#222222", "#333333", "#444444"]);
+        let m = parse("markup_recent = [\"x\", \"#12\"]").markup;
+        assert_eq!(m.recent, MarkupPrefs::default().recent);
+        let m = parse("markup_recent = []").markup;
+        assert_eq!(m.recent, MarkupPrefs::default().recent);
+        let m = parse("markup_recent = [\"#AA0000\"]").markup;
+        assert_eq!(m.recent, ["#aa0000"]);
+    }
+
+    #[test]
+    fn markup_prefs_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("settings.toml");
+        let s = Settings {
+            markup: MarkupPrefs {
+                tool: "text".into(),
+                brush: "neon".into(),
+                color: "#0a84ff".into(),
+                opacity: 40,
+                width: 2,
+                recent: vec!["#0a84ff".into(), "#ff6a1a".into()],
+                bg_preset: "ocean".into(),
+                bg_padding: 80,
+                bg_corners: 0,
+                bg_shadow: "deep".into(),
+                bg_aspect: "16:9".into(),
+            },
+            ..Settings::default()
+        };
+        s.save(&p).unwrap();
+        assert_eq!(Settings::try_load(&p).unwrap(), s);
+        let text = std::fs::read_to_string(&p).unwrap();
+        assert!(text.contains("markup_tool = \"text\""), "{text}");
+        assert!(text.contains("markup_bg_aspect = \"16:9\""), "{text}");
     }
 
     #[test]
@@ -2477,6 +2811,7 @@ mod tests {
             expected.push((ActionId::Share, false));
         }
         expected.push((ActionId::Rename, false));
+        expected.push((ActionId::Markup, false));
         assert_eq!(Settings::load(&p).action_rows(), expected);
     }
 
@@ -2503,6 +2838,7 @@ mod tests {
             rows.push((ActionId::Share, false));
         }
         rows.push((ActionId::Rename, false));
+        rows.push((ActionId::Markup, false));
         assert!(s.set_action_rows(&rows));
         assert_eq!(s.action_rows(), rows);
         s.save(&p).unwrap();
