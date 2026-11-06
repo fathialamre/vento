@@ -217,9 +217,13 @@ msgstr "السابق"
 msgid "Back to kinds"
 msgstr "العودة إلى الأنواع"
 
-#: crates/vento/ui/markup.slint:605
+#: crates/vento/ui/markup.slint:632
 msgid "Background"
 msgstr "الخلفية"
+
+#: crates/vento/ui/markup_background.slint:295
+msgid "Backgrounds"
+msgstr "الخلفيات"
 
 #: crates/vento/ui/rename.slint:857
 msgid "Before name"
@@ -229,7 +233,7 @@ msgstr "قبل الاسم"
 msgid "Biggest inside"
 msgstr "الأكبر بالداخل"
 
-#: crates/vento/ui/markup_colour.slint:272
+#: crates/vento/ui/markup_colour.slint:274
 msgid "Brightness"
 msgstr "السطوع"
 
@@ -237,7 +241,7 @@ msgstr "السطوع"
 msgid "Bring back anything you copied earlier"
 msgstr "استرجع أي شيء نسخته من قبل"
 
-#: crates/vento/ui/markup.slint:448
+#: crates/vento/ui/markup.slint:475
 msgid "Brushes"
 msgstr "الفُرش"
 
@@ -409,11 +413,11 @@ msgstr "اختصار الحافظة"
 msgid "Close preview"
 msgstr "إغلاق المعاينة"
 
-#: crates/vento/ui/markup.slint:45
+#: crates/vento/ui/markup.slint:46
 msgid "Colour"
 msgstr "اللون"
 
-#: crates/vento/ui/markup_colour.slint:147
+#: crates/vento/ui/markup_colour.slint:149
 msgid "Colour wheel"
 msgstr "عجلة الألوان"
 
@@ -560,6 +564,10 @@ msgstr[2] "جارٍ نسخ عنصرين…"
 msgstr[3] "جارٍ نسخ {n} عناصر…"
 msgstr[4] "جارٍ نسخ {n} عنصراً…"
 msgstr[5] "جارٍ نسخ {n} عنصر…"
+
+#: crates/vento/ui/markup_background.slint:326
+msgid "Corners"
+msgstr "الزوايا"
 
 #: crates/vento/src/exec.rs:240
 msgid "Couldn't add to Pocket: {reason}"
@@ -749,11 +757,11 @@ msgstr "الخانات"
 msgid "Dims the screen so you can pick the text to copy"
 msgstr "يُعتّم الشاشة لتختار النص الذي تنسخه"
 
-#: crates/vento/ui/markup.slint:1025
+#: crates/vento/ui/markup.slint:1080
 msgid "Discard"
 msgstr "تجاهل"
 
-#: crates/vento/ui/markup.slint:999
+#: crates/vento/ui/markup.slint:1054
 msgid "Discard edits?"
 msgstr "تجاهل التعديلات؟"
 
@@ -985,7 +993,7 @@ msgstr "زجاج"
 msgid "Halo"
 msgstr "هالة"
 
-#: crates/vento/ui/markup_colour.slint:235
+#: crates/vento/ui/markup_colour.slint:237
 msgid "Hex"
 msgstr "‏Hex"
 
@@ -993,7 +1001,7 @@ msgstr "‏Hex"
 msgid "Hide files"
 msgstr "إخفاء الملفات"
 
-#: crates/vento/ui/markup.slint:369
+#: crates/vento/ui/markup.slint:395
 msgid "Highlighter"
 msgstr "قلم تظليل"
 
@@ -1113,7 +1121,7 @@ msgstr "أبقِ Vento محدّثاً"
 msgid "Keep a copy"
 msgstr "الاحتفاظ بنسخة"
 
-#: crates/vento/ui/markup.slint:1019
+#: crates/vento/ui/markup.slint:1074
 msgid "Keep editing"
 msgstr "متابعة التعديل"
 
@@ -1201,7 +1209,7 @@ msgstr "فاتح"
 msgid "Light, dark, or as your system is set"
 msgstr "فاتح أو داكن، أو حسب إعداد نظامك"
 
-#: crates/vento/ui/markup.slint:557
+#: crates/vento/ui/markup.slint:584
 msgid "Line width"
 msgstr "سُمك الخط"
 
@@ -1237,7 +1245,7 @@ msgstr "م.ب"
 msgid "Mail"
 msgstr "البريد"
 
-#: crates/vento/ui/markup.slint:368
+#: crates/vento/ui/markup.slint:394
 msgid "Marker"
 msgstr "ماركر"
 
@@ -1245,15 +1253,15 @@ msgstr "ماركر"
 msgid "Markup"
 msgstr "التعليم"
 
-#: crates/vento/src/markup/logic.rs:121
+#: crates/vento/src/markup/logic.rs:143
 msgid "Markup can't open this picture"
 msgstr "لا يمكن فتح هذه الصورة في التعليم"
 
-#: crates/vento/src/markup/logic.rs:104
+#: crates/vento/src/markup/logic.rs:111
 msgid "Markup opens one picture at a time"
 msgstr "يفتح التعليم صورة واحدة في كل مرة"
 
-#: crates/vento/src/markup/logic.rs:430
+#: crates/vento/src/markup/logic.rs:470
 msgid "Markup — {name}"
 msgstr "التعليم — {name}"
 
@@ -1377,7 +1385,7 @@ msgstr "لا يمكن أن يكون الاسم فارغاً"
 msgid "Name is too long"
 msgstr "الاسم طويل جداً"
 
-#: crates/vento/ui/markup.slint:371
+#: crates/vento/ui/markup.slint:397
 msgid "Neon"
 msgstr "نيون"
 
@@ -1509,7 +1517,7 @@ msgstr "يتغيّر الاسم فقط: لا يُحوَّل الملف."
 msgid "Only while the Pocket holds items"
 msgstr "فقط عندما يحتوي الجيب على عناصر"
 
-#: crates/vento/ui/markup_colour.slint:279
+#: crates/vento/ui/markup_colour.slint:281
 msgid "Opacity"
 msgstr "العتامة"
 
@@ -1607,6 +1615,10 @@ msgstr "‏PDF"
 msgid "PDF Pages"
 msgstr "صفحات PDF"
 
+#: crates/vento/ui/markup_background.slint:317
+msgid "Padding"
+msgstr "الهامش"
+
 #: crates/vento/src/pdf/logic.rs:537
 msgid "Page {pages}"
 msgid_plural "Pages {pages}"
@@ -1633,11 +1645,11 @@ msgstr "إيقاف مؤقت"
 msgid "Pause Vento"
 msgstr "إيقاف Vento مؤقتاً"
 
-#: crates/vento/ui/markup.slint:367
+#: crates/vento/ui/markup.slint:393
 msgid "Pen"
 msgstr "قلم"
 
-#: crates/vento/ui/markup.slint:370
+#: crates/vento/ui/markup.slint:396
 msgid "Pencil"
 msgstr "قلم رصاص"
 
@@ -1645,11 +1657,11 @@ msgstr "قلم رصاص"
 msgid "Petals"
 msgstr "البتلات"
 
-#: crates/vento/ui/markup_colour.slint:250
+#: crates/vento/ui/markup_colour.slint:252
 msgid "Pick a colour from the picture"
 msgstr "التقاط لون من الصورة"
 
-#: crates/vento/ui/markup_colour.slint:148
+#: crates/vento/ui/markup_colour.slint:150
 msgid "Pick a colour on the wheel"
 msgstr "اختيار لون من العجلة"
 
@@ -1749,6 +1761,10 @@ msgstr "طباعة"
 msgid "Progress, results and errors appear in the island instead of separate windows"
 msgstr "يظهر التقدم والنتائج والأخطاء في الجزيرة بدل نوافذ منفصلة"
 
+#: crates/vento/ui/markup_background.slint:267
+msgid "Put a background behind the image"
+msgstr "وضع خلفية خلف الصورة"
+
 #: crates/vento-core/src/rename/labels.rs:207
 msgid "Put back {n} name"
 msgid_plural "Put back {n} names"
@@ -1775,6 +1791,10 @@ msgstr "إنهاء"
 msgid "Quit Vento"
 msgstr "إنهاء Vento"
 
+#: crates/vento/ui/markup_background.slint:288
+msgid "Random background"
+msgstr "خلفية عشوائية"
+
 #: crates/vento/ui/settings_pages.slint:1167
 msgid "Rarely"
 msgstr "نادراً"
@@ -1787,11 +1807,11 @@ msgstr "جاهز لإعادة التشغيل"
 msgid "Recent"
 msgstr "الأخيرة"
 
-#: crates/vento/ui/markup.slint:100
+#: crates/vento/ui/markup.slint:101
 msgid "Recent colours"
 msgstr "الألوان الأخيرة"
 
-#: crates/vento/ui/markup.slint:628
+#: crates/vento/ui/markup.slint:655
 msgid "Redo"
 msgstr "إعادة"
 
@@ -1939,7 +1959,7 @@ msgstr "القواعد"
 msgid "Same name as another item"
 msgstr "نفس اسم عنصر آخر"
 
-#: crates/vento/ui/markup.slint:833
+#: crates/vento/ui/markup.slint:888
 msgid "Save"
 msgstr "حفظ"
 
@@ -1957,7 +1977,7 @@ msgstr[3] "حفظ الصور"
 msgstr[4] "حفظ الصور"
 msgstr[5] "حفظ الصور"
 
-#: crates/vento/ui/markup.slint:949
+#: crates/vento/ui/markup.slint:1004
 msgid "Save the marked-up image"
 msgstr "حفظ الصورة بعد التعليم"
 
@@ -2052,6 +2072,10 @@ msgstr "الإعدادات…"
 #: crates/vento-core/src/info.rs:227
 msgid "Several folders"
 msgstr "عدة مجلدات"
+
+#: crates/vento/ui/markup_background.slint:338
+msgid "Shadow"
+msgstr "الظل"
 
 #: crates/vento/ui/settings_pages.slint:1677
 msgid "Shake the pointer while dragging to open the wheel"
@@ -2303,7 +2327,7 @@ msgstr "تتبعه القائمة والأرقام"
 msgid "The new version didn't start."
 msgstr "لم يبدأ تشغيل الإصدار الجديد."
 
-#: crates/vento/ui/markup.slint:1008
+#: crates/vento/ui/markup.slint:1063
 msgid "The original stays as it is."
 msgstr "يبقى الملف الأصلي كما هو."
 
@@ -2335,7 +2359,7 @@ msgstr "تتسع العجلة لـ 12 إجراءً. أوقف واحداً أول
 msgid "Theme"
 msgstr "السمة"
 
-#: crates/vento/src/markup/logic.rs:119
+#: crates/vento/src/markup/logic.rs:141
 msgid "This picture is too large to mark up"
 msgstr "هذه الصورة أكبر من أن تُفتح في التعليم"
 
@@ -2991,6 +3015,10 @@ msgstr "‏{app} غير مثبّت"
 msgid "{current} of {total}"
 msgstr "‏{current} من {total}"
 
+#: crates/vento/src/markup/logic.rs:458
+msgid "{edits} · {w} × {h} px"
+msgstr "‏{edits} · {w} × {h} بكسل"
+
 #: crates/vento-core/src/info.rs:179
 msgid "{files}, {folders}"
 msgstr "{files}، {folders}"
@@ -3081,7 +3109,7 @@ msgstr[3] "{n} بايت"
 msgstr[4] "{n} بايت"
 msgstr[5] "{n} بايت"
 
-#: crates/vento/src/markup/logic.rs:425
+#: crates/vento/src/markup/logic.rs:447
 msgid "{n} edit"
 msgid_plural "{n} edits"
 msgstr[0] "لا تعديلات"
@@ -3339,6 +3367,56 @@ msgstr[3] "← {n} ملفات"
 msgstr[4] "← {n} ملفاً"
 msgstr[5] "← {n} ملف"
 
+#: crates/vento/ui/markup_background.slint:360
+msgctxt "Background"
+msgid "Auto"
+msgstr "تلقائي"
+
+#: crates/vento/ui/markup_background.slint:356
+msgctxt "Background"
+msgid "Size"
+msgstr "المقاس"
+
+#: crates/vento/ui/markup_background.slint:205
+msgctxt "Background preset"
+msgid "Graphite"
+msgstr "جرافيت"
+
+#: crates/vento/ui/markup_background.slint:202
+msgctxt "Background preset"
+msgid "Ocean"
+msgstr "محيط"
+
+#: crates/vento/ui/markup_background.slint:204
+msgctxt "Background preset"
+msgid "Pastel"
+msgstr "باستيل"
+
+#: crates/vento/ui/markup_background.slint:203
+msgctxt "Background preset"
+msgid "Peach"
+msgstr "خوخي"
+
+#: crates/vento/ui/markup_background.slint:199
+msgctxt "Background preset"
+msgid "Random"
+msgstr "عشوائي"
+
+#: crates/vento/ui/markup_background.slint:201
+msgctxt "Background preset"
+msgid "Sky"
+msgstr "سماء"
+
+#: crates/vento/ui/markup_background.slint:200
+msgctxt "Background preset"
+msgid "Sunset"
+msgstr "غروب"
+
+#: crates/vento/ui/markup_background.slint:206
+msgctxt "Background preset"
+msgid "Vento"
+msgstr "‏Vento"
+
 #: crates/vento/ui/rename.slint:935
 msgctxt "Case example"
 msgid "MY TRIP PHOTO"
@@ -3364,62 +3442,62 @@ msgctxt "Case example"
 msgid "my_trip_photo"
 msgstr "‏my_trip_photo"
 
-#: crates/vento/ui/markup.slint:577
+#: crates/vento/ui/markup.slint:604
 msgctxt "Line width"
 msgid "Medium"
 msgstr "متوسط"
 
-#: crates/vento/ui/markup.slint:589
+#: crates/vento/ui/markup.slint:616
 msgctxt "Line width"
 msgid "Thick"
 msgstr "عريض"
 
-#: crates/vento/ui/markup.slint:565
+#: crates/vento/ui/markup.slint:592
 msgctxt "Line width"
 msgid "Thin"
 msgstr "رفيع"
 
-#: crates/vento/ui/markup.slint:457
+#: crates/vento/ui/markup.slint:484
 msgctxt "Markup tool"
 msgid "Arrow"
 msgstr "سهم"
 
-#: crates/vento/ui/markup.slint:511
+#: crates/vento/ui/markup.slint:538
 msgctxt "Markup tool"
 msgid "Blur"
 msgstr "تمويه"
 
-#: crates/vento/ui/markup.slint:466
+#: crates/vento/ui/markup.slint:493
 msgctxt "Markup tool"
 msgid "Box"
 msgstr "مربع"
 
-#: crates/vento/ui/markup.slint:475
+#: crates/vento/ui/markup.slint:502
 msgctxt "Markup tool"
 msgid "Circle"
 msgstr "دائرة"
 
-#: crates/vento/ui/markup.slint:434
+#: crates/vento/ui/markup.slint:461
 msgctxt "Markup tool"
 msgid "Crop"
 msgstr "قص"
 
-#: crates/vento/ui/markup.slint:484
+#: crates/vento/ui/markup.slint:511
 msgctxt "Markup tool"
 msgid "Line"
 msgstr "خط"
 
-#: crates/vento/ui/markup.slint:425
+#: crates/vento/ui/markup.slint:452
 msgctxt "Markup tool"
 msgid "Select"
 msgstr "تحديد"
 
-#: crates/vento/ui/markup.slint:493
+#: crates/vento/ui/markup.slint:520
 msgctxt "Markup tool"
 msgid "Step"
 msgstr "ترقيم"
 
-#: crates/vento/ui/markup.slint:502
+#: crates/vento/ui/markup.slint:529
 msgctxt "Markup tool"
 msgid "Text"
 msgstr "نص"
@@ -3443,6 +3521,21 @@ msgstr "يسار"
 msgctxt "Rotate"
 msgid "Right"
 msgstr "يمين"
+
+#: crates/vento/ui/markup_background.slint:345
+msgctxt "Shadow"
+msgid "Deep"
+msgstr "عميق"
+
+#: crates/vento/ui/markup_background.slint:343
+msgctxt "Shadow"
+msgid "None"
+msgstr "بدون"
+
+#: crates/vento/ui/markup_background.slint:344
+msgctxt "Shadow"
+msgid "Soft"
+msgstr "خفيف"
 
 #: crates/vento-core/src/i18n/dates.rs:32
 msgctxt "date"

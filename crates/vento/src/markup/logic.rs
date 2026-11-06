@@ -447,6 +447,24 @@ pub fn edits_text(n: usize) -> String {
     trn("{n} edit", "{n} edits", n as u64)
 }
 
+/// The footer's text: the edit count and, with a background, the saved
+/// picture's size: "6 edits · 1112 × 712 px". `size` is the frame's width
+/// and height in pixels.
+pub fn footer_text(edits: usize, size: Option<(u32, u32)>) -> String {
+    let edits = edits_text(edits);
+    match size {
+        None => edits,
+        Some((w, h)) => fill(
+            &tr("{edits} · {w} × {h} px"),
+            &[
+                ("edits", &edits),
+                ("w", &w.to_string()),
+                ("h", &h.to_string()),
+            ],
+        ),
+    }
+}
+
 /// The window's title: "Markup — shot.png".
 pub fn title_text(name: &str) -> String {
     fill(&tr("Markup — {name}"), &[("name", name)])
@@ -916,5 +934,7 @@ mod tests {
         assert_eq!(edits_text(1), "1 edit");
         assert_eq!(edits_text(6), "6 edits");
         assert_eq!(title_text("shot.png"), "Markup — shot.png");
+        assert_eq!(footer_text(1, None), "1 edit");
+        assert_eq!(footer_text(6, Some((1112, 712))), "6 edits · 1112 × 712 px");
     }
 }

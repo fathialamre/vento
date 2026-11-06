@@ -18,10 +18,12 @@
 //! picture too.
 //!
 //! The colour popover (popup 2, in `window/colour.rs`) sets a colour through
-//! [`MarkupView::set_colour`]. For the later tasks: the Background panel from
-//! `background-clicked` (`bg-panel`); the Save menu is popup 3, opened by
+//! [`MarkupView::set_colour`]. The Background panel (`window/background.rs`)
+//! opens from `background-clicked` (`bg-panel`) at the end side of the
+//! picture. For the later tasks: the Save menu is popup 3, opened by
 //! [`MarkupView::open_save_menu`].
 
+mod background;
 mod close;
 mod colour;
 mod draw;
@@ -53,9 +55,8 @@ use vento_core::settings::MarkupPrefs;
 use vento_platform::Platform;
 
 use super::logic::{
-    CropGrab, display_scale, edits_text, handles, in_crop, own_step, render_scale,
-    restyle_if_changed, shape_bounds, title_text, to_picture, to_points, tool_for_key,
-    width_for_key, window_size,
+    CropGrab, display_scale, handles, in_crop, own_step, render_scale, restyle_if_changed,
+    shape_bounds, title_text, to_picture, to_points, tool_for_key, width_for_key, window_size,
 };
 use crate::appearance;
 use crate::exec::Executor;
@@ -157,6 +158,8 @@ pub struct MarkupView {
     recent: Cell<Recent>,
     /// What the colour popover shows while a colour is being picked.
     colour: colour::ColourState,
+    /// The Background panel's choices and the preview of a drag.
+    bg: background::BackgroundState,
     selected: Cell<Option<u64>>,
     drag: RefCell<Drag>,
     /// The Crop tool's rectangle in picture pixels, while it is the tool.
@@ -215,6 +218,7 @@ impl MarkupView {
             style: Cell::new(style),
             recent: Cell::new(recent),
             colour: colour::ColourState::new(style.color),
+            bg: background::BackgroundState::new(&prefs),
             prefs: RefCell::new(prefs),
             selected: Cell::new(None),
             drag: RefCell::new(Drag::Idle),
@@ -300,8 +304,7 @@ impl MarkupView {
     /// The footer's edit count and the Undo and Redo buttons.
     fn refresh_meta(&self) {
         let doc = self.doc.borrow();
-        self.window
-            .set_edit_text(edits_text(doc.edit_count()).into());
+        self.window.set_edit_text(self.footer_for(&doc).into());
         self.window.set_can_undo(doc.is_edited());
         self.window.set_can_redo(doc.can_redo());
     }
@@ -368,13 +371,7 @@ impl MarkupView {
             });
         }
         self.connect_colour();
-        {
-            let with = with.clone();
-            // The Background panel comes with the backgrounds.
-            window.on_background_clicked(move || {
-                with(&|_| debug!("Markup: background panel not yet"));
-            });
-        }
+        self.connect_background();
         {
             let with = with.clone();
             window.on_undo(move || with(&|v| v.undo()));
@@ -429,6 +426,9 @@ impl MarkupView {
                 view.area_changed();
                 if view.wheel_drawn() {
                     view.draw_wheel();
+                }
+                if view.swatches_drawn() {
+                    view.draw_swatches();
                 }
             }
             EventResult::Propagate
@@ -493,12 +493,19 @@ impl MarkupView {
 
     /// Runs `f` on what the window shows: the document, without its crop
     /// while the Crop tool is out (the crop rectangle is drawn over the
-    /// whole picture then).
+    /// whole picture then), and with the background a Padding or Corners
+    /// drag previews.
     fn with_shown<R>(&self, f: impl FnOnce(&Document) -> R) -> R {
-        if self.tool.get() == Tool::Crop {
-            let mut uncropped = self.doc.borrow().clone();
-            uncropped.set_crop(None);
-            f(&uncropped)
+        let live = self.bg.live();
+        if self.tool.get() == Tool::Crop || live.is_some() {
+            let mut shown = self.doc.borrow().clone();
+            if self.tool.get() == Tool::Crop {
+                shown.set_crop(None);
+            }
+            if live.is_some() {
+                shown.set_background(live);
+            }
+            f(&shown)
         } else {
             f(&self.doc.borrow())
         }
@@ -564,6 +571,7 @@ impl MarkupView {
         }
         self.relayout();
         self.refresh_meta();
+        self.show_background();
     }
 
     /// The picture point under `p`, in points from the picture area's

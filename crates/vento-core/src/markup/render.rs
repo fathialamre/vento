@@ -945,11 +945,26 @@ fn draw_glow(layer: &mut Pixmap, p: &Piece, lts: Transform, radii: [f32; 2]) {
 /// picture's shadow round `at` (where the picture goes). `unit` is target
 /// pixels per reference unit.
 fn paint_frame(frame: &mut Pixmap, bg: &Background, at: SkRect, unit: f32) {
+    paint_fill(frame, &bg.fill());
+    paint_shadow(frame, at, bg.corners as f32 * unit, bg.shadow, unit);
+}
+
+/// A `w` by `h` picture of `fill` alone, painted as it is behind a picture
+/// (the panel's preset tiles). `None` when `w` or `h` is zero or memory for
+/// it cannot be had.
+pub fn fill_swatch(fill: &Fill, w: u32, h: u32) -> Option<Picture> {
+    let mut swatch = Pixmap::new(w, h)?;
+    paint_fill(&mut swatch, fill);
+    Some(from_pixmap(swatch))
+}
+
+/// Paints `fill` over the whole (opaque) pixmap.
+fn paint_fill(frame: &mut Pixmap, fill: &Fill) {
     let (w, h) = (frame.width() as f32, frame.height() as f32);
     let Some(whole) = SkRect::from_xywh(0.0, 0.0, w, h) else {
         return;
     };
-    match bg.fill() {
+    match fill {
         Fill::Linear { stops } => {
             // CSS `linear-gradient(135deg, ...)`: the line runs through the
             // centre towards the bottom-right at 45 degrees, just long
@@ -978,9 +993,8 @@ fn paint_frame(frame: &mut Pixmap, bg: &Background, at: SkRect, unit: f32) {
                 None => frame.fill(first),
             }
         }
-        Fill::Mesh { base, blobs } => paint_mesh(frame, base, &blobs),
+        Fill::Mesh { base, blobs } => paint_mesh(frame, *base, blobs),
     }
-    paint_shadow(frame, at, bg.corners as f32 * unit, bg.shadow, unit);
 }
 
 /// Paints a mesh fill over the whole (opaque) frame: the base colour, then
@@ -1560,6 +1574,30 @@ mod tests {
         let out = Renderer::new(noise(1000, 600)).export(&doc, None).unwrap();
         assert!(close(px(&out, 0, 0), [0xff, 0x9a, 0x5a, 255], 1));
         assert!(close(px(&out, 1111, 711), [0xff, 0x5e, 0x62, 255], 1));
+    }
+
+    #[test]
+    fn swatch_is_the_fill_alone() {
+        let sunset = fill_swatch(&Preset::Sunset.fill(0), 52, 48).unwrap();
+        assert_eq!((sunset.width, sunset.height), (52, 48));
+        assert_eq!(sunset.rgba.len(), 52 * 48 * 4);
+        assert!(close(
+            [
+                sunset.rgba[0],
+                sunset.rgba[1],
+                sunset.rgba[2],
+                sunset.rgba[3]
+            ],
+            [0xff, 0x9a, 0x5a, 255],
+            4
+        ));
+        // The same seed always gives the same tile; another seed another.
+        let a = fill_swatch(&Preset::Random.fill(7), 52, 48).unwrap();
+        let b = fill_swatch(&Preset::Random.fill(7), 52, 48).unwrap();
+        let c = fill_swatch(&Preset::Random.fill(8), 52, 48).unwrap();
+        assert_eq!(a, b);
+        assert_ne!(a, c);
+        assert!(fill_swatch(&Preset::Sky.fill(0), 0, 10).is_none());
     }
 
     #[test]

@@ -1,0 +1,366 @@
+// The Markup window's Background panel, at the end side of the picture
+// (268 px wide, the whole height between the toolbar and the footer): a
+// switch, the Random background button, the preset tiles, Padding,
+// Corners, Shadow and Size. Rust owns the choices: every value here is
+// shown as given and every change is asked for through a callback (Padding
+// and Corners report the drag and then its release, so Rust keeps the
+// drag apart from the committed background).
+
+import { LineText, Theme } from "theme.slint";
+import { Slider, Switch, Segmented } from "controls.slint";
+
+// A heading over a group of controls.
+component Heading inherits LineText {
+    font-size: 12px;
+    font-weight: 600;
+    color: Theme.text;
+    horizontal-alignment: Theme.rtl ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+}
+
+// A preset: its picture (drawn by Rust at the device scale) over its name,
+// ringed while it is the one in use. The Random tile wears a small dice.
+component Tile inherits Rectangle {
+    in property <image> picture;
+    in property <string> name;
+    in property <bool> on;
+    in property <bool> dice;
+    callback chosen();
+
+    width: 52px;
+    height: 48px + 16px;
+    accessible-role: button;
+    accessible-label: self.name;
+    accessible-checkable: true;
+    accessible-checked: self.on;
+    accessible-action-default => { self.chosen(); }
+
+    Rectangle {
+        width: 52px;
+        height: 48px;
+        border-radius: 8px;
+        clip: true;
+
+        Image {
+            width: 100%;
+            height: 100%;
+            source: root.picture;
+            image-fit: fill;
+            image-rendering: smooth;
+        }
+
+        if root.dice: Rectangle {
+            x: parent.width - self.width - 4px;
+            y: parent.height - self.height - 4px;
+            width: 18px;
+            height: 18px;
+            border-radius: 9px;
+            background: #00000066;
+
+            Image {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: 11px;
+                height: 11px;
+                source: @image-url("icons/dice.svg");
+                colorize: white;
+            }
+        }
+    }
+
+    // The edge, over the picture.
+    Rectangle {
+        width: 52px;
+        height: 48px;
+        border-radius: 8px;
+        border-width: root.on ? 2px : 1px;
+        border-color: root.on ? Theme.accent : touch.has-hover ? Theme.muted : Theme.border;
+    }
+
+    LineText {
+        y: 51px;
+        width: 100%;
+        text: root.name;
+        font-size: 10.5px;
+        font-weight: root.on ? 600 : 400;
+        color: root.on ? Theme.text : Theme.muted;
+        horizontal-alignment: center;
+    }
+
+    touch := TouchArea {
+        clicked => { root.chosen(); }
+    }
+}
+
+// A slider with its name at the start and its value at the end.
+component ValueSlider inherits VerticalLayout {
+    in property <string> label;
+    in property <float> value;
+    in property <float> minimum;
+    in property <float> maximum;
+    callback changed(float);
+    callback released();
+
+    spacing: 4px;
+
+    HorizontalLayout {
+        Heading {
+            layout-order: Theme.rtl ? 1 : 0;
+            horizontal-stretch: 1;
+            text: root.label;
+        }
+
+        Text {
+            layout-order: Theme.rtl ? 0 : 1;
+            text: Math.round(root.value);
+            font-size: 12px;
+            color: Theme.muted;
+        }
+    }
+
+    Slider {
+        minimum: root.minimum;
+        maximum: root.maximum;
+        value: root.value;
+        label: root.label;
+        changed(v) => { root.changed(v); }
+        released => { root.released(); }
+    }
+}
+
+// The Random background button: a dice and its name.
+component RandomButton inherits Rectangle {
+    in property <string> label;
+    callback clicked();
+
+    height: 32px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: touch.pressed ? Theme.hover : touch.has-hover ? Theme.hover : Theme.surface;
+    accessible-role: button;
+    accessible-label: self.label;
+    accessible-action-default => { self.clicked(); }
+
+    HorizontalLayout {
+        alignment: center;
+        spacing: 7px;
+
+        VerticalLayout {
+            layout-order: Theme.rtl ? 1 : 0;
+            alignment: center;
+
+            Image {
+                width: 16px;
+                height: 16px;
+                source: @image-url("icons/dice.svg");
+                colorize: Theme.accent;
+            }
+        }
+
+        Text {
+            layout-order: Theme.rtl ? 0 : 1;
+            text: root.label;
+            font-size: 12px;
+            font-weight: 600;
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+export component BackgroundPanel inherits Rectangle {
+    // The background is on, and the panel's choices: the preset's index
+    // (as the tiles run), Padding and Corners in reference units, the
+    // shadow (0 None, 1 Soft, 2 Deep) and the size (0 Auto, 1 16:9, 2 1:1,
+    // 3 4:3).
+    in property <bool> on;
+    in property <[image]> pictures;
+    in property <int> preset;
+    in property <float> padding-value;
+    in property <float> corners-value;
+    in property <int> shadow;
+    in property <int> aspect;
+    callback toggled(bool);
+    callback random();
+    callback preset-picked(int);
+    callback padding-changed(float);
+    callback padding-released();
+    callback corners-changed(float);
+    callback corners-released();
+    callback shadow-picked(int);
+    callback aspect-picked(int);
+
+    // The presets' names, in the order of the tiles.
+    property <[string]> names: [
+        @tr("Background preset" => "Random"),
+        @tr("Background preset" => "Sunset"),
+        @tr("Background preset" => "Sky"),
+        @tr("Background preset" => "Ocean"),
+        @tr("Background preset" => "Peach"),
+        @tr("Background preset" => "Pastel"),
+        @tr("Background preset" => "Graphite"),
+        @tr("Background preset" => "Vento"),
+    ];
+
+    width: 268px;
+    background: Theme.bg;
+
+    // The edge towards the picture.
+    Rectangle {
+        x: Theme.rtl ? parent.width - self.width : 0px;
+        width: 1px;
+        background: Theme.separator;
+    }
+
+    // Nothing under the panel is clicked through it.
+    TouchArea { }
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 14px;
+        alignment: start;
+
+        HorizontalLayout {
+            spacing: 10px;
+
+            VerticalLayout {
+                layout-order: Theme.rtl ? 2 : 0;
+                alignment: center;
+
+                Rectangle {
+                    width: 30px;
+                    height: 30px;
+                    border-radius: 8px;
+                    background: Theme.accent-soft;
+
+                    Image {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        width: 16px;
+                        height: 16px;
+                        source: @image-url("icons/background.svg");
+                        colorize: Theme.accent;
+                    }
+                }
+            }
+
+            VerticalLayout {
+                // Between the icon and the switch either way round.
+                layout-order: Theme.rtl ? 1 : 1;
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 1px;
+
+                LineText {
+                    text: @tr("Background");
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: Theme.text;
+                    horizontal-alignment: Theme.rtl ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+                }
+
+                Text {
+                    text: @tr("Put a background behind the image");
+                    font-size: 11.5px;
+                    color: Theme.muted;
+                    wrap: word-wrap;
+                    horizontal-alignment: Theme.rtl ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+                }
+            }
+
+            VerticalLayout {
+                layout-order: Theme.rtl ? 0 : 2;
+                alignment: center;
+
+                Switch {
+                    on: root.on;
+                    label: @tr("Put a background behind the image");
+                    toggled(v) => { root.toggled(v); }
+                }
+            }
+        }
+
+        RandomButton {
+            label: @tr("Random background");
+            clicked => { root.random(); }
+        }
+
+        VerticalLayout {
+            spacing: 8px;
+            accessible-role: list;
+            accessible-label: @tr("Backgrounds");
+
+            Heading {
+                text: @tr("Backgrounds");
+            }
+
+            for row in [0, 1]: HorizontalLayout {
+                alignment: space-between;
+
+                for column in [0, 1, 2, 3]: Tile {
+                    // The first tile is at the start of the line.
+                    layout-order: Theme.rtl ? 3 - column : column;
+                    picture: root.pictures[row * 4 + column];
+                    name: root.names[row * 4 + column];
+                    on: root.preset == row * 4 + column;
+                    dice: row * 4 + column == 0;
+                    chosen => { root.preset-picked(row * 4 + column); }
+                }
+            }
+        }
+
+        ValueSlider {
+            label: @tr("Padding");
+            minimum: 16;
+            maximum: 120;
+            value: root.padding-value;
+            changed(v) => { root.padding-changed(v); }
+            released => { root.padding-released(); }
+        }
+
+        ValueSlider {
+            label: @tr("Corners");
+            minimum: 0;
+            maximum: 32;
+            value: root.corners-value;
+            changed(v) => { root.corners-changed(v); }
+            released => { root.corners-released(); }
+        }
+
+        VerticalLayout {
+            spacing: 6px;
+
+            Heading {
+                text: @tr("Shadow");
+            }
+
+            Segmented {
+                items: [
+                    @tr("Shadow" => "None"),
+                    @tr("Shadow" => "Soft"),
+                    @tr("Shadow" => "Deep"),
+                ];
+                current: root.shadow;
+                chosen(i) => { root.shadow-picked(i); }
+            }
+        }
+
+        VerticalLayout {
+            spacing: 6px;
+
+            Heading {
+                text: @tr("Background" => "Size");
+            }
+
+            Segmented {
+                items: [@tr("Background" => "Auto"), "16:9", "1:1", "4:3"];
+                current: root.aspect;
+                chosen(i) => { root.aspect-picked(i); }
+            }
+        }
+    }
+}

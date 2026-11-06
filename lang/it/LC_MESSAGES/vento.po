@@ -213,9 +213,13 @@ msgstr "Indietro"
 msgid "Back to kinds"
 msgstr "Torna ai tipi"
 
-#: crates/vento/ui/markup.slint:605
+#: crates/vento/ui/markup.slint:632
 msgid "Background"
 msgstr "Sfondo"
+
+#: crates/vento/ui/markup_background.slint:295
+msgid "Backgrounds"
+msgstr "Sfondi"
 
 #: crates/vento/ui/rename.slint:857
 msgid "Before name"
@@ -225,7 +229,7 @@ msgstr "Prima del nome"
 msgid "Biggest inside"
 msgstr "Più grandi all'interno"
 
-#: crates/vento/ui/markup_colour.slint:272
+#: crates/vento/ui/markup_colour.slint:274
 msgid "Brightness"
 msgstr "Luminosità"
 
@@ -233,7 +237,7 @@ msgstr "Luminosità"
 msgid "Bring back anything you copied earlier"
 msgstr "Recupera ciò che hai copiato in precedenza"
 
-#: crates/vento/ui/markup.slint:448
+#: crates/vento/ui/markup.slint:475
 msgid "Brushes"
 msgstr "Pennelli"
 
@@ -405,11 +409,11 @@ msgstr "Scorciatoia Appunti"
 msgid "Close preview"
 msgstr "Chiudi anteprima"
 
-#: crates/vento/ui/markup.slint:45
+#: crates/vento/ui/markup.slint:46
 msgid "Colour"
 msgstr "Colore"
 
-#: crates/vento/ui/markup_colour.slint:147
+#: crates/vento/ui/markup_colour.slint:149
 msgid "Colour wheel"
 msgstr "Ruota dei colori"
 
@@ -540,6 +544,10 @@ msgid "Copying {n} item…"
 msgid_plural "Copying {n} items…"
 msgstr[0] "Copia di {n} elemento…"
 msgstr[1] "Copia di {n} elementi…"
+
+#: crates/vento/ui/markup_background.slint:326
+msgid "Corners"
+msgstr "Angoli"
 
 #: crates/vento/src/exec.rs:240
 msgid "Couldn't add to Pocket: {reason}"
@@ -721,11 +729,11 @@ msgstr "Cifre"
 msgid "Dims the screen so you can pick the text to copy"
 msgstr "Oscura lo schermo per scegliere il testo da copiare"
 
-#: crates/vento/ui/markup.slint:1025
+#: crates/vento/ui/markup.slint:1080
 msgid "Discard"
 msgstr "Scarta"
 
-#: crates/vento/ui/markup.slint:999
+#: crates/vento/ui/markup.slint:1054
 msgid "Discard edits?"
 msgstr "Scartare le modifiche?"
 
@@ -941,7 +949,7 @@ msgstr "Vetro"
 msgid "Halo"
 msgstr "Alone"
 
-#: crates/vento/ui/markup_colour.slint:235
+#: crates/vento/ui/markup_colour.slint:237
 msgid "Hex"
 msgstr "Hex"
 
@@ -949,7 +957,7 @@ msgstr "Hex"
 msgid "Hide files"
 msgstr "Nascondi file"
 
-#: crates/vento/ui/markup.slint:369
+#: crates/vento/ui/markup.slint:395
 msgid "Highlighter"
 msgstr "Evidenziatore"
 
@@ -1069,7 +1077,7 @@ msgstr "Mantieni Vento aggiornato"
 msgid "Keep a copy"
 msgstr "Conserva una copia"
 
-#: crates/vento/ui/markup.slint:1019
+#: crates/vento/ui/markup.slint:1074
 msgid "Keep editing"
 msgstr "Continua a modificare"
 
@@ -1149,7 +1157,7 @@ msgstr "Chiaro"
 msgid "Light, dark, or as your system is set"
 msgstr "Chiaro, scuro o come il sistema"
 
-#: crates/vento/ui/markup.slint:557
+#: crates/vento/ui/markup.slint:584
 msgid "Line width"
 msgstr "Spessore della linea"
 
@@ -1185,7 +1193,7 @@ msgstr "MB"
 msgid "Mail"
 msgstr "Mail"
 
-#: crates/vento/ui/markup.slint:368
+#: crates/vento/ui/markup.slint:394
 msgid "Marker"
 msgstr "Pennarello"
 
@@ -1193,15 +1201,15 @@ msgstr "Pennarello"
 msgid "Markup"
 msgstr "Annota"
 
-#: crates/vento/src/markup/logic.rs:121
+#: crates/vento/src/markup/logic.rs:143
 msgid "Markup can't open this picture"
 msgstr "Annota non riesce ad aprire questa immagine"
 
-#: crates/vento/src/markup/logic.rs:104
+#: crates/vento/src/markup/logic.rs:111
 msgid "Markup opens one picture at a time"
 msgstr "Annota apre un'immagine alla volta"
 
-#: crates/vento/src/markup/logic.rs:430
+#: crates/vento/src/markup/logic.rs:470
 msgid "Markup — {name}"
 msgstr "Annota — {name}"
 
@@ -1309,7 +1317,7 @@ msgstr "Il nome non può essere vuoto"
 msgid "Name is too long"
 msgstr "Il nome è troppo lungo"
 
-#: crates/vento/ui/markup.slint:371
+#: crates/vento/ui/markup.slint:397
 msgid "Neon"
 msgstr "Neon"
 
@@ -1441,7 +1449,7 @@ msgstr "Cambia solo il nome: il file non viene convertito."
 msgid "Only while the Pocket holds items"
 msgstr "Solo se la Tasca contiene elementi"
 
-#: crates/vento/ui/markup_colour.slint:279
+#: crates/vento/ui/markup_colour.slint:281
 msgid "Opacity"
 msgstr "Opacità"
 
@@ -1535,6 +1543,10 @@ msgstr "PDF"
 msgid "PDF Pages"
 msgstr "Pagine PDF"
 
+#: crates/vento/ui/markup_background.slint:317
+msgid "Padding"
+msgstr "Margine"
+
 #: crates/vento/src/pdf/logic.rs:537
 msgid "Page {pages}"
 msgid_plural "Pages {pages}"
@@ -1557,11 +1569,11 @@ msgstr "Pausa"
 msgid "Pause Vento"
 msgstr "Metti in pausa Vento"
 
-#: crates/vento/ui/markup.slint:367
+#: crates/vento/ui/markup.slint:393
 msgid "Pen"
 msgstr "Penna"
 
-#: crates/vento/ui/markup.slint:370
+#: crates/vento/ui/markup.slint:396
 msgid "Pencil"
 msgstr "Matita"
 
@@ -1569,11 +1581,11 @@ msgstr "Matita"
 msgid "Petals"
 msgstr "Petali"
 
-#: crates/vento/ui/markup_colour.slint:250
+#: crates/vento/ui/markup_colour.slint:252
 msgid "Pick a colour from the picture"
 msgstr "Preleva un colore dall'immagine"
 
-#: crates/vento/ui/markup_colour.slint:148
+#: crates/vento/ui/markup_colour.slint:150
 msgid "Pick a colour on the wheel"
 msgstr "Scegli un colore sulla ruota"
 
@@ -1673,6 +1685,10 @@ msgstr "Stampa"
 msgid "Progress, results and errors appear in the island instead of separate windows"
 msgstr "Avanzamento, risultati ed errori compaiono nell’isola invece che in finestre separate"
 
+#: crates/vento/ui/markup_background.slint:267
+msgid "Put a background behind the image"
+msgstr "Metti uno sfondo dietro l'immagine"
+
 #: crates/vento-core/src/rename/labels.rs:207
 msgid "Put back {n} name"
 msgid_plural "Put back {n} names"
@@ -1695,6 +1711,10 @@ msgstr "Esci"
 msgid "Quit Vento"
 msgstr "Esci da Vento"
 
+#: crates/vento/ui/markup_background.slint:288
+msgid "Random background"
+msgstr "Sfondo casuale"
+
 #: crates/vento/ui/settings_pages.slint:1167
 msgid "Rarely"
 msgstr "Raramente"
@@ -1707,11 +1727,11 @@ msgstr "Pronto per il riavvio"
 msgid "Recent"
 msgstr "Recenti"
 
-#: crates/vento/ui/markup.slint:100
+#: crates/vento/ui/markup.slint:101
 msgid "Recent colours"
 msgstr "Colori recenti"
 
-#: crates/vento/ui/markup.slint:628
+#: crates/vento/ui/markup.slint:655
 msgid "Redo"
 msgstr "Ripeti"
 
@@ -1835,7 +1855,7 @@ msgstr "Regole"
 msgid "Same name as another item"
 msgstr "Stesso nome di un altro elemento"
 
-#: crates/vento/ui/markup.slint:833
+#: crates/vento/ui/markup.slint:888
 msgid "Save"
 msgstr "Salva"
 
@@ -1849,7 +1869,7 @@ msgid_plural "Save images"
 msgstr[0] "Salva immagine"
 msgstr[1] "Salva immagini"
 
-#: crates/vento/ui/markup.slint:949
+#: crates/vento/ui/markup.slint:1004
 msgid "Save the marked-up image"
 msgstr "Salva l'immagine annotata"
 
@@ -1936,6 +1956,10 @@ msgstr "Impostazioni…"
 #: crates/vento-core/src/info.rs:227
 msgid "Several folders"
 msgstr "Più cartelle"
+
+#: crates/vento/ui/markup_background.slint:338
+msgid "Shadow"
+msgstr "Ombra"
 
 #: crates/vento/ui/settings_pages.slint:1677
 msgid "Shake the pointer while dragging to open the wheel"
@@ -2183,7 +2207,7 @@ msgstr "L'elenco e i numeri lo seguono"
 msgid "The new version didn't start."
 msgstr "La nuova versione non si è avviata."
 
-#: crates/vento/ui/markup.slint:1008
+#: crates/vento/ui/markup.slint:1063
 msgid "The original stays as it is."
 msgstr "L'originale resta invariato."
 
@@ -2215,7 +2239,7 @@ msgstr "La ruota contiene 12 azioni. Disattivane prima una."
 msgid "Theme"
 msgstr "Tema"
 
-#: crates/vento/src/markup/logic.rs:119
+#: crates/vento/src/markup/logic.rs:141
 msgid "This picture is too large to mark up"
 msgstr "Questa immagine è troppo grande da annotare"
 
@@ -2863,6 +2887,10 @@ msgstr "{app} non è installata"
 msgid "{current} of {total}"
 msgstr "{current} di {total}"
 
+#: crates/vento/src/markup/logic.rs:458
+msgid "{edits} · {w} × {h} px"
+msgstr "{edits} · {w} × {h} px"
+
 #: crates/vento-core/src/info.rs:179
 msgid "{files}, {folders}"
 msgstr "{files}, {folders}"
@@ -2941,7 +2969,7 @@ msgid_plural "{n} bytes"
 msgstr[0] "{n} byte"
 msgstr[1] "{n} byte"
 
-#: crates/vento/src/markup/logic.rs:425
+#: crates/vento/src/markup/logic.rs:447
 msgid "{n} edit"
 msgid_plural "{n} edits"
 msgstr[0] "{n} modifica"
@@ -3115,6 +3143,56 @@ msgid_plural "→ {n} files"
 msgstr[0] "→ {n} file"
 msgstr[1] "→ {n} file"
 
+#: crates/vento/ui/markup_background.slint:360
+msgctxt "Background"
+msgid "Auto"
+msgstr "Auto"
+
+#: crates/vento/ui/markup_background.slint:356
+msgctxt "Background"
+msgid "Size"
+msgstr "Dimensione"
+
+#: crates/vento/ui/markup_background.slint:205
+msgctxt "Background preset"
+msgid "Graphite"
+msgstr "Grafite"
+
+#: crates/vento/ui/markup_background.slint:202
+msgctxt "Background preset"
+msgid "Ocean"
+msgstr "Oceano"
+
+#: crates/vento/ui/markup_background.slint:204
+msgctxt "Background preset"
+msgid "Pastel"
+msgstr "Pastello"
+
+#: crates/vento/ui/markup_background.slint:203
+msgctxt "Background preset"
+msgid "Peach"
+msgstr "Pesca"
+
+#: crates/vento/ui/markup_background.slint:199
+msgctxt "Background preset"
+msgid "Random"
+msgstr "Casuale"
+
+#: crates/vento/ui/markup_background.slint:201
+msgctxt "Background preset"
+msgid "Sky"
+msgstr "Cielo"
+
+#: crates/vento/ui/markup_background.slint:200
+msgctxt "Background preset"
+msgid "Sunset"
+msgstr "Tramonto"
+
+#: crates/vento/ui/markup_background.slint:206
+msgctxt "Background preset"
+msgid "Vento"
+msgstr "Vento"
+
 #: crates/vento/ui/rename.slint:935
 msgctxt "Case example"
 msgid "MY TRIP PHOTO"
@@ -3140,62 +3218,62 @@ msgctxt "Case example"
 msgid "my_trip_photo"
 msgstr "foto_del_viaggio"
 
-#: crates/vento/ui/markup.slint:577
+#: crates/vento/ui/markup.slint:604
 msgctxt "Line width"
 msgid "Medium"
 msgstr "Medio"
 
-#: crates/vento/ui/markup.slint:589
+#: crates/vento/ui/markup.slint:616
 msgctxt "Line width"
 msgid "Thick"
 msgstr "Spesso"
 
-#: crates/vento/ui/markup.slint:565
+#: crates/vento/ui/markup.slint:592
 msgctxt "Line width"
 msgid "Thin"
 msgstr "Sottile"
 
-#: crates/vento/ui/markup.slint:457
+#: crates/vento/ui/markup.slint:484
 msgctxt "Markup tool"
 msgid "Arrow"
 msgstr "Freccia"
 
-#: crates/vento/ui/markup.slint:511
+#: crates/vento/ui/markup.slint:538
 msgctxt "Markup tool"
 msgid "Blur"
 msgstr "Sfoca"
 
-#: crates/vento/ui/markup.slint:466
+#: crates/vento/ui/markup.slint:493
 msgctxt "Markup tool"
 msgid "Box"
 msgstr "Riquadro"
 
-#: crates/vento/ui/markup.slint:475
+#: crates/vento/ui/markup.slint:502
 msgctxt "Markup tool"
 msgid "Circle"
 msgstr "Cerchio"
 
-#: crates/vento/ui/markup.slint:434
+#: crates/vento/ui/markup.slint:461
 msgctxt "Markup tool"
 msgid "Crop"
 msgstr "Ritaglia"
 
-#: crates/vento/ui/markup.slint:484
+#: crates/vento/ui/markup.slint:511
 msgctxt "Markup tool"
 msgid "Line"
 msgstr "Linea"
 
-#: crates/vento/ui/markup.slint:425
+#: crates/vento/ui/markup.slint:452
 msgctxt "Markup tool"
 msgid "Select"
 msgstr "Seleziona"
 
-#: crates/vento/ui/markup.slint:493
+#: crates/vento/ui/markup.slint:520
 msgctxt "Markup tool"
 msgid "Step"
 msgstr "Passo"
 
-#: crates/vento/ui/markup.slint:502
+#: crates/vento/ui/markup.slint:529
 msgctxt "Markup tool"
 msgid "Text"
 msgstr "Testo"
@@ -3219,6 +3297,21 @@ msgstr "Sinistra"
 msgctxt "Rotate"
 msgid "Right"
 msgstr "Destra"
+
+#: crates/vento/ui/markup_background.slint:345
+msgctxt "Shadow"
+msgid "Deep"
+msgstr "Intensa"
+
+#: crates/vento/ui/markup_background.slint:343
+msgctxt "Shadow"
+msgid "None"
+msgstr "Nessuna"
+
+#: crates/vento/ui/markup_background.slint:344
+msgctxt "Shadow"
+msgid "Soft"
+msgstr "Leggera"
 
 #: crates/vento-core/src/i18n/dates.rs:32
 msgctxt "date"

@@ -13,6 +13,7 @@
 import { LineText, Theme } from "theme.slint";
 import { Card, IconTool, PlainButton, PopoverHead, PrimaryButton, ToolGap } from "window_parts.slint";
 import { ColourPopover } from "markup_colour.slint";
+import { BackgroundPanel } from "markup_background.slint";
 
 // A rectangle over the picture, in points from the picture area's
 // top-left: the selection's outline or the crop. Hidden unless `visible`.
@@ -270,8 +271,18 @@ export component MarkupWindow inherits Window {
     in property <int> width-ix: 1;
     in property <bool> can-undo;
     in property <bool> can-redo;
-    // The Background panel is open.
+    // The Background panel is open; whether the background is on, the
+    // preset tiles' pictures, the preset in use (as the tiles run), Padding
+    // and Corners, the shadow (0 None, 1 Soft, 2 Deep) and the size (0
+    // Auto, 1 16:9, 2 1:1, 3 4:3).
     in property <bool> bg-panel;
+    in property <bool> bg-on;
+    in property <[image]> bg-pictures;
+    in property <int> bg-preset;
+    in property <float> bg-padding: 56;
+    in property <float> bg-corners: 12;
+    in property <int> bg-shadow: 1;
+    in property <int> bg-aspect;
     // The popover open: 0 none, 1 brushes, 2 colours, 3 save.
     in-out property <int> popup;
     // The colour popover: the wheel's picture and the knob's place on it
@@ -348,6 +359,18 @@ export component MarkupWindow inherits Window {
     // not yet committed is dropped.
     callback colour-closed();
     callback background-clicked();
+    // The Background panel: the switch, Random background, a preset tile,
+    // Padding and Corners (the drag, then its release), the shadow and the
+    // size.
+    callback bg-toggled(bool);
+    callback bg-random();
+    callback bg-preset-picked(int);
+    callback bg-padding-changed(float);
+    callback bg-padding-released();
+    callback bg-corners-changed(float);
+    callback bg-corners-released();
+    callback bg-shadow-picked(int);
+    callback bg-aspect-picked(int);
     callback undo();
     callback redo();
     // The footer's Save ▴.
@@ -642,165 +665,193 @@ export component MarkupWindow inherits Window {
                 }
             }
 
-            // The picture on the well colour. It never mirrors.
-            area := Rectangle {
+            // The picture area and, at the end side (right, or left in a
+            // right-to-left language), the Background panel when it is open.
+            // The area shrinks with it and the picture is fitted again.
+            HorizontalLayout {
                 vertical-stretch: 1;
-                background: Theme.surface;
-                clip: true;
 
-                changed width => { root.area-changed(); }
-                changed height => { root.area-changed(); }
+                // The picture on the well colour. It never mirrors.
+                area := Rectangle {
+                    layout-order: Theme.rtl ? 1 : 0;
+                    horizontal-stretch: 1;
+                    background: Theme.surface;
+                    clip: true;
 
-                canvas := TouchArea {
-                    mouse-cursor: root.eyedropper ? MouseCursor.crosshair : root.tool == 0 ? MouseCursor.default : root.tool == 8 ? MouseCursor.text : MouseCursor.crosshair;
-                    enabled: !root.locked;
-                    pointer-event(event) => {
-                        root.shift-held = event.modifiers.shift;
-                        if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
-                            root.pointer-down(self.mouse-x, self.mouse-y, event.modifiers.shift);
+                    changed width => { root.area-changed(); }
+                    changed height => { root.area-changed(); }
+
+                    canvas := TouchArea {
+                        mouse-cursor: root.eyedropper ? MouseCursor.crosshair : root.tool == 0 ? MouseCursor.default : root.tool == 8 ? MouseCursor.text : MouseCursor.crosshair;
+                        enabled: !root.locked;
+                        pointer-event(event) => {
+                            root.shift-held = event.modifiers.shift;
+                            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                                root.pointer-down(self.mouse-x, self.mouse-y, event.modifiers.shift);
+                            }
+                            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
+                                root.pointer-up(self.mouse-x, self.mouse-y);
+                            }
+                            if (event.kind == PointerEventKind.cancel) {
+                                root.pointer-up(self.mouse-x, self.mouse-y);
+                            }
                         }
-                        if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
-                            root.pointer-up(self.mouse-x, self.mouse-y);
-                        }
-                        if (event.kind == PointerEventKind.cancel) {
-                            root.pointer-up(self.mouse-x, self.mouse-y);
+                        // `pressed` follows the left button only.
+                        moved => {
+                            if (self.pressed) {
+                                root.pointer-move(self.mouse-x, self.mouse-y, root.shift-held);
+                            }
                         }
                     }
-                    // `pressed` follows the left button only.
-                    moved => {
-                        if (self.pressed) {
-                            root.pointer-move(self.mouse-x, self.mouse-y, root.shift-held);
-                        }
+
+                    Image {
+                        x: root.pic-x;
+                        y: root.pic-y;
+                        width: root.pic-w;
+                        height: root.pic-h;
+                        source: root.picture;
+                        image-fit: fill;
+                        accessible-role: image;
+                        accessible-label: root.heading;
                     }
-                }
 
-                Image {
-                    x: root.pic-x;
-                    y: root.pic-y;
-                    width: root.pic-w;
-                    height: root.pic-h;
-                    source: root.picture;
-                    image-fit: fill;
-                    accessible-role: image;
-                    accessible-label: root.heading;
-                }
-
-                // The shape being drawn.
-                if root.draft-path != "": Path {
-                    x: 0;
-                    y: 0;
-                    width: parent.width;
-                    height: parent.height;
-                    viewbox-x: 0;
-                    viewbox-y: 0;
-                    viewbox-width: self.width / 1px;
-                    viewbox-height: self.height / 1px;
-                    commands: root.draft-path;
-                    stroke: root.draft-blur ? #ffffffcc : root.draft-color;
-                    stroke-width: root.draft-blur ? 1px : root.draft-width;
-                    stroke-line-cap: root.draft-round ? round : butt;
-                    fill: root.draft-blur ? #8e8e9399 : transparent;
-                }
-
-                // The crop: the parts of the picture left out are dimmed.
-                if root.crop.visible: Rectangle {
-                    x: root.pic-x;
-                    y: root.pic-y;
-                    width: root.pic-w;
-                    height: root.pic-h;
-
-                    property <length> left: root.crop.x - root.pic-x;
-                    property <length> top: root.crop.y - root.pic-y;
-
-                    Rectangle {
+                    // The shape being drawn.
+                    if root.draft-path != "": Path {
                         x: 0;
                         y: 0;
                         width: parent.width;
-                        height: max(0px, parent.top);
-                        background: #00000080;
+                        height: parent.height;
+                        viewbox-x: 0;
+                        viewbox-y: 0;
+                        viewbox-width: self.width / 1px;
+                        viewbox-height: self.height / 1px;
+                        commands: root.draft-path;
+                        stroke: root.draft-blur ? #ffffffcc : root.draft-color;
+                        stroke-width: root.draft-blur ? 1px : root.draft-width;
+                        stroke-line-cap: root.draft-round ? round : butt;
+                        fill: root.draft-blur ? #8e8e9399 : transparent;
                     }
 
-                    Rectangle {
-                        x: 0;
-                        y: parent.top + root.crop.h;
-                        width: parent.width;
-                        height: max(0px, parent.height - self.y);
-                        background: #00000080;
+                    // The crop: the parts of the picture left out are dimmed.
+                    if root.crop.visible: Rectangle {
+                        x: root.pic-x;
+                        y: root.pic-y;
+                        width: root.pic-w;
+                        height: root.pic-h;
+
+                        property <length> left: root.crop.x - root.pic-x;
+                        property <length> top: root.crop.y - root.pic-y;
+
+                        Rectangle {
+                            x: 0;
+                            y: 0;
+                            width: parent.width;
+                            height: max(0px, parent.top);
+                            background: #00000080;
+                        }
+
+                        Rectangle {
+                            x: 0;
+                            y: parent.top + root.crop.h;
+                            width: parent.width;
+                            height: max(0px, parent.height - self.y);
+                            background: #00000080;
+                        }
+
+                        Rectangle {
+                            x: 0;
+                            y: max(0px, parent.top);
+                            width: max(0px, parent.left);
+                            height: root.crop.h;
+                            background: #00000080;
+                        }
+
+                        Rectangle {
+                            x: parent.left + root.crop.w;
+                            y: max(0px, parent.top);
+                            width: max(0px, parent.width - self.x);
+                            height: root.crop.h;
+                            background: #00000080;
+                        }
                     }
 
-                    Rectangle {
-                        x: 0;
-                        y: max(0px, parent.top);
-                        width: max(0px, parent.left);
+                    if root.crop.visible: Rectangle {
+                        x: root.crop.x;
+                        y: root.crop.y;
+                        width: root.crop.w;
                         height: root.crop.h;
-                        background: #00000080;
+                        border-width: 1.5px;
+                        border-color: white;
                     }
 
-                    Rectangle {
-                        x: parent.left + root.crop.w;
-                        y: max(0px, parent.top);
-                        width: max(0px, parent.width - self.x);
-                        height: root.crop.h;
-                        background: #00000080;
+                    for h in root.crop-handles: Knob {
+                        x: h.x - self.width / 2;
+                        y: h.y - self.height / 2;
+                        edge: Theme.accent;
+                    }
+
+                    // The selected shape.
+                    if root.selection.visible: Rectangle {
+                        x: root.selection.x;
+                        y: root.selection.y;
+                        width: root.selection.w;
+                        height: root.selection.h;
+                        border-width: 1px;
+                        border-color: root.handle-color;
+                    }
+
+                    for h in root.handles: Knob {
+                        x: h.x - self.width / 2;
+                        y: h.y - self.height / 2;
+                        edge: root.handle-color;
+                    }
+
+                    // The text being typed, on its label.
+                    if root.editing: Rectangle {
+                        x: root.edit-box.x;
+                        y: root.edit-box.y;
+                        width: root.edit-box.w;
+                        height: root.edit-box.h;
+                        border-radius: root.edit-radius;
+                        background: root.edit-fill;
+
+                        editor := TextInput {
+                            x: root.edit-pad-x;
+                            y: root.edit-pad-y;
+                            width: max(1px, parent.width - 2 * root.edit-pad-x);
+                            height: max(1px, parent.height - 2 * root.edit-pad-y);
+                            text <=> root.edit-value;
+                            single-line: false;
+                            font-family: "IBM Plex Sans Arabic";
+                            font-weight: 600;
+                            font-size: root.edit-font-size;
+                            color: root.edit-ink;
+                            selection-background-color: root.edit-ink.transparentize(0.6);
+                            accessible-label: @tr("Markup tool" => "Text");
+                            edited => { root.text-edited(self.text); }
+                            init => { self.focus(); }
+                        }
                     }
                 }
 
-                if root.crop.visible: Rectangle {
-                    x: root.crop.x;
-                    y: root.crop.y;
-                    width: root.crop.w;
-                    height: root.crop.h;
-                    border-width: 1.5px;
-                    border-color: white;
-                }
-
-                for h in root.crop-handles: Knob {
-                    x: h.x - self.width / 2;
-                    y: h.y - self.height / 2;
-                    edge: Theme.accent;
-                }
-
-                // The selected shape.
-                if root.selection.visible: Rectangle {
-                    x: root.selection.x;
-                    y: root.selection.y;
-                    width: root.selection.w;
-                    height: root.selection.h;
-                    border-width: 1px;
-                    border-color: root.handle-color;
-                }
-
-                for h in root.handles: Knob {
-                    x: h.x - self.width / 2;
-                    y: h.y - self.height / 2;
-                    edge: root.handle-color;
-                }
-
-                // The text being typed, on its label.
-                if root.editing: Rectangle {
-                    x: root.edit-box.x;
-                    y: root.edit-box.y;
-                    width: root.edit-box.w;
-                    height: root.edit-box.h;
-                    border-radius: root.edit-radius;
-                    background: root.edit-fill;
-
-                    editor := TextInput {
-                        x: root.edit-pad-x;
-                        y: root.edit-pad-y;
-                        width: max(1px, parent.width - 2 * root.edit-pad-x);
-                        height: max(1px, parent.height - 2 * root.edit-pad-y);
-                        text <=> root.edit-value;
-                        single-line: false;
-                        font-family: "IBM Plex Sans Arabic";
-                        font-weight: 600;
-                        font-size: root.edit-font-size;
-                        color: root.edit-ink;
-                        selection-background-color: root.edit-ink.transparentize(0.6);
-                        accessible-label: @tr("Markup tool" => "Text");
-                        edited => { root.text-edited(self.text); }
-                        init => { self.focus(); }
-                    }
+                if root.bg-panel: BackgroundPanel {
+                    layout-order: Theme.rtl ? 0 : 1;
+                    on: root.bg-on;
+                    pictures: root.bg-pictures;
+                    preset: root.bg-preset;
+                    padding-value: root.bg-padding;
+                    corners-value: root.bg-corners;
+                    shadow: root.bg-shadow;
+                    aspect: root.bg-aspect;
+                    toggled(on) => { root.bg-toggled(on); }
+                    random => { root.bg-random(); }
+                    preset-picked(i) => { root.bg-preset-picked(i); }
+                    padding-changed(v) => { root.bg-padding-changed(v); }
+                    padding-released => { root.bg-padding-released(); }
+                    corners-changed(v) => { root.bg-corners-changed(v); }
+                    corners-released => { root.bg-corners-released(); }
+                    shadow-picked(i) => { root.bg-shadow-picked(i); }
+                    aspect-picked(i) => { root.bg-aspect-picked(i); }
                 }
             }
 
