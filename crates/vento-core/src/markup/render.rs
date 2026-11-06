@@ -18,7 +18,7 @@ use tiny_skia::{
 };
 
 use super::Picture;
-use super::background::{self, Background, Fill, Frame, Shadow};
+use super::background::{self, Background, Fill, Frame, MAX_FRAME_PIXELS, Shadow};
 use super::brush;
 use super::color::Rgba;
 use super::doc::Document;
@@ -34,6 +34,23 @@ pub const BOX_RADIUS: f32 = 4.0;
 pub const ARROW_HEAD: f32 = 14.0;
 /// Width of the white ring round a step badge, in reference units.
 pub const STEP_RING: f32 = 2.0;
+
+/// Why [`Renderer::export`] made no picture. It never hands back pixels
+/// without the crop, mosaics and shapes applied.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum ExportError {
+    /// The frame would be larger than [`MAX_FRAME_PIXELS`] even without
+    /// padding.
+    #[error("the picture is too large to save ({pixels} pixels)")]
+    TooLarge {
+        /// Pixels the frame would have.
+        pixels: u64,
+    },
+    /// The picture could not be drawn: it has no pixels, its bytes do not
+    /// match its size, or memory for the drawing could not be had.
+    #[error("the picture could not be drawn")]
+    Render,
+}
 
 /// Where the picture sits in what the renderer draws, in picture pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -113,18 +130,28 @@ impl Renderer {
     /// mosaics and shapes drawn, then the background frame if there is one.
     /// It depends only on the picture and the document, never on what the
     /// view drew before. Without a background, pixels nothing was drawn
-    /// over come out exactly as they went in.
-    pub fn export(&mut self, doc: &Document, font: Option<&TextFont>) -> Picture {
-        if !self.usable() {
-            return self.picture.clone();
+    /// over come out exactly as they went in. It fails rather than give
+    /// back anything less than the finished picture.
+    pub fn export(&self, doc: &Document, font: Option<&TextFont>) -> Result<Picture, ExportError> {
+        let place = self.placement(doc);
+        let pixels = place.frame.width as u64 * place.frame.height as u64;
+        if pixels > MAX_FRAME_PIXELS {
+            return Err(ExportError::TooLarge { pixels });
         }
-        self.try_export(doc, font)
-            .unwrap_or_else(|| self.picture.clone())
+        if !self.usable() {
+            return Err(ExportError::Render);
+        }
+        self.try_export(doc, font, place).ok_or(ExportError::Render)
     }
 
-    /// [`Renderer::export`], `None` when a pixmap cannot be made.
-    fn try_export(&self, doc: &Document, font: Option<&TextFont>) -> Option<Picture> {
-        let place = self.placement(doc);
+    /// [`Renderer::export`] for a checked picture and frame, `None` when a
+    /// pixmap cannot be made.
+    fn try_export(
+        &self,
+        doc: &Document,
+        font: Option<&TextFont>,
+        place: Placement,
+    ) -> Option<Picture> {
         let unit = self.unit();
         let c = place.crop;
         let src = &self.picture;
@@ -167,13 +194,14 @@ impl Renderer {
     /// anything else counts as 1) for the window. Its size is the frame's
     /// times `scale`, rounded. Every length is multiplied by `scale`; the
     /// mosaics are the export's full-resolution blocks scaled down. The
-    /// scaled picture is kept for the next call with the same scale.
-    pub fn view(&mut self, doc: &Document, font: Option<&TextFont>, scale: f32) -> Picture {
+    /// scaled picture is kept for the next call with the same scale. `None`
+    /// when the picture has no usable pixels, the view would be larger than
+    /// [`MAX_FRAME_PIXELS`] or memory for it could not be had.
+    pub fn view(&mut self, doc: &Document, font: Option<&TextFont>, scale: f32) -> Option<Picture> {
         if !self.usable() {
-            return self.picture.clone();
+            return None;
         }
         self.try_view(doc, font, view_scale(scale))
-            .unwrap_or_else(|| self.picture.clone())
     }
 
     /// [`Renderer::view`] for a checked scale, `None` when a pixmap cannot
@@ -184,6 +212,9 @@ impl Renderer {
         let (c, f) = (place.crop, place.frame);
         let size = |v: u32| ((v as f32 * s).round() as u32).max(1);
         let (vw, vh) = (size(f.width), size(f.height));
+        if vw as u64 * vh as u64 > MAX_FRAME_PIXELS {
+            return None;
+        }
         let bg = doc.background();
         // Without a background the picture is the whole view.
         let (pw, ph) = if bg.is_some() {
@@ -861,15 +892,18 @@ fn paint_frame(frame: &mut Pixmap, bg: &Background, at: SkRect, unit: f32) {
     };
     match bg.fill() {
         Fill::Linear { stops } => {
-            // 135 degrees: from the top-left corner to the bottom-right.
+            // CSS `linear-gradient(135deg, ...)`: the line runs through the
+            // centre towards the bottom-right at 45 degrees, just long
+            // enough, (W + H) / sqrt 2, that the corners get the end stops.
             let first = stops.first().map_or(Color::BLACK, |s| opaque(s.1));
+            let (cx, cy, half) = (w / 2.0, h / 2.0, (w + h) / 4.0);
             let stops = stops
                 .iter()
                 .map(|&(pos, c)| GradientStop::new(pos, opaque(c)))
                 .collect();
             match LinearGradient::new(
-                Point::from_xy(0.0, 0.0),
-                Point::from_xy(w, h),
+                Point::from_xy(cx - half, cy - half),
+                Point::from_xy(cx + half, cy + half),
                 stops,
                 SpreadMode::Pad,
                 Transform::identity(),
@@ -1189,7 +1223,7 @@ mod tests {
             ]
         });
         let doc = Document::new(64, 48);
-        assert_eq!(Renderer::new(src.clone()).export(&doc, None), src);
+        assert_eq!(Renderer::new(src.clone()).export(&doc, None).unwrap(), src);
     }
 
     #[test]
@@ -1202,7 +1236,7 @@ mod tests {
             },
             style("#ff6a1a"),
         );
-        let out = Renderer::new(src.clone()).export(&doc, None);
+        let out = Renderer::new(src.clone()).export(&doc, None).unwrap();
         // Block = max(12, 800 / 40) = 20: a 5 by 5 grid from (50, 50).
         for by in 0..5 {
             for bx in 0..5 {
@@ -1246,7 +1280,7 @@ mod tests {
             },
             style("#ff6a1a"),
         );
-        let out = Renderer::new(src.clone()).export(&doc, None);
+        let out = Renderer::new(src.clone()).export(&doc, None).unwrap();
         // The block 50..70 x 90..110 holds the box's side but its colour is
         // the mean of the original pixels.
         let mut sum = [0u64; 3];
@@ -1278,7 +1312,7 @@ mod tests {
                     ..style("#ff6a1a")
                 },
             );
-            Renderer::new(src.clone()).export(&doc, None)
+            Renderer::new(src.clone()).export(&doc, None).unwrap()
         };
         // A faint blur would let the picture show through; it never does.
         assert_eq!(blurred(10), blurred(100));
@@ -1344,8 +1378,8 @@ mod tests {
         let mut used = Renderer::new(src.clone());
         used.view(&doc, None, 0.37);
         used.view(&doc, None, 0.81);
-        let after_views = used.export(&doc, None);
-        assert_eq!(after_views, Renderer::new(src).export(&doc, None));
+        let after_views = used.export(&doc, None).unwrap();
+        assert_eq!(after_views, Renderer::new(src).export(&doc, None).unwrap());
     }
 
     #[test]
@@ -1359,8 +1393,8 @@ mod tests {
             style("#e5484d"),
         );
         let mut r = Renderer::new(src);
-        let full = r.export(&doc, None);
-        let half = r.view(&doc, None, 0.5);
+        let full = r.export(&doc, None).unwrap();
+        let half = r.view(&doc, None, 0.5).unwrap();
         assert_eq!((half.width, half.height), (200, 150));
         let mut diff = 0u64;
         for y in 0..150 {
@@ -1381,8 +1415,8 @@ mod tests {
         let src = noise(400, 300);
         let doc = busy_doc(400, 300);
         let mut r = Renderer::new(src);
-        let export = r.export(&doc, None);
-        let view = r.view(&doc, None, 1.0);
+        let export = r.export(&doc, None).unwrap();
+        let view = r.view(&doc, None, 1.0).unwrap();
         assert_eq!((view.width, view.height), (export.width, export.height));
         let worst = view
             .rgba
@@ -1399,7 +1433,7 @@ mod tests {
         let src = noise(1000, 600);
         let mut doc = Document::new(1000, 600);
         doc.set_crop(Some(rect(100.0, 100.0, 400.0, 300.0)));
-        let out = Renderer::new(src.clone()).export(&doc, None);
+        let out = Renderer::new(src.clone()).export(&doc, None).unwrap();
         assert_eq!((out.width, out.height), (400, 300));
         assert_eq!(px(&out, 0, 0), px(&src, 100, 100));
         assert_eq!(px(&out, 399, 299), px(&src, 499, 399));
@@ -1421,7 +1455,7 @@ mod tests {
     fn background_frame_size() {
         let mut doc = Document::new(1000, 600);
         doc.set_background(Some(Background::default()));
-        let out = Renderer::new(noise(1000, 600)).export(&doc, None);
+        let out = Renderer::new(noise(1000, 600)).export(&doc, None).unwrap();
         assert_eq!((out.width, out.height), (1112, 712));
     }
 
@@ -1430,7 +1464,7 @@ mod tests {
         let mut doc = Document::new(1000, 600);
         let bg = Background::default();
         doc.set_background(Some(bg));
-        let out = Renderer::new(noise(1000, 600)).export(&doc, None);
+        let out = Renderer::new(noise(1000, 600)).export(&doc, None).unwrap();
         // The mesh at the centre of pixel (0, 0): each blob fades linearly
         // from its colour to clear, laid over the base in order.
         let Fill::Mesh { base, blobs } = bg.fill() else {
@@ -1463,9 +1497,45 @@ mod tests {
             preset: Preset::Sunset,
             ..bg
         }));
-        let out = Renderer::new(noise(1000, 600)).export(&doc, None);
+        let out = Renderer::new(noise(1000, 600)).export(&doc, None).unwrap();
         assert!(close(px(&out, 0, 0), [0xff, 0x9a, 0x5a, 255], 1));
         assert!(close(px(&out, 1111, 711), [0xff, 0x5e, 0x62, 255], 1));
+    }
+
+    #[test]
+    fn linear_matches_css_135deg_on_wide_frame() {
+        let mut doc = Document::new(1000, 600);
+        doc.set_background(Some(Background {
+            preset: Preset::Sunset,
+            ..Background::default()
+        }));
+        let out = Renderer::new(noise(1000, 600)).export(&doc, None).unwrap();
+        let (w, h) = (1112.0f32, 712.0f32);
+        // CSS: the gradient line runs through the centre at 135 degrees and
+        // is (W + H) / sqrt 2 long, so a corner pixel's position along it is
+        // its offset from the centre projected on (1, 1) / sqrt 2.
+        let at = |x: f32, y: f32| ((x - w / 2.0) + (y - h / 2.0)) / (w + h) + 0.5;
+        let lerp = |t: f32| {
+            let (a, b) = ([0xffu8, 0x9a, 0x5a], [0xffu8, 0x5e, 0x62]);
+            let c =
+                [0, 1, 2].map(|i| (a[i] as f32 + (b[i] as f32 - a[i] as f32) * t).round() as u8);
+            [c[0], c[1], c[2], 255]
+        };
+        let t = at(1111.5, 0.5);
+        assert!((t - 0.61).abs() < 0.01, "t = {t}");
+        assert!(
+            close(px(&out, 1111, 0), lerp(t), 2),
+            "{:?} vs {:?}",
+            px(&out, 1111, 0),
+            lerp(t)
+        );
+        let t = at(0.5, 711.5);
+        assert!(
+            close(px(&out, 0, 711), lerp(t), 2),
+            "{:?} vs {:?}",
+            px(&out, 0, 711),
+            lerp(t)
+        );
     }
 
     #[test]
@@ -1473,7 +1543,7 @@ mod tests {
         let src = noise(300, 200);
         let mut doc = Document::new(300, 200);
         doc.set_background(Some(Background::default()));
-        let out = Renderer::new(src.clone()).export(&doc, None);
+        let out = Renderer::new(src.clone()).export(&doc, None).unwrap();
         // Padding 56 units of a 300 px picture is 17 px.
         let pad = 17;
         for (x, y) in [
@@ -1495,7 +1565,7 @@ mod tests {
         let src = noise(300, 200);
         let mut doc = Document::new(300, 200);
         doc.set_background(Some(Background::default()));
-        let plain = Renderer::new(src.clone()).export(&doc, None);
+        let plain = Renderer::new(src.clone()).export(&doc, None).unwrap();
         doc.add(
             ShapeKind::Line {
                 from: (-100.0, 50.5),
@@ -1506,7 +1576,7 @@ mod tests {
                 ..style("#000000")
             },
         );
-        let lined = Renderer::new(src).export(&doc, None);
+        let lined = Renderer::new(src).export(&doc, None).unwrap();
         let pad = 17;
         // On the padding the frame is as it was; on the picture it is black.
         assert_eq!(px(&lined, pad - 5, pad + 50), px(&plain, pad - 5, pad + 50));
@@ -1535,7 +1605,7 @@ mod tests {
             },
             style("#0a84ff"),
         );
-        let out = Renderer::new(src).export(&doc, None);
+        let out = Renderer::new(src).export(&doc, None).unwrap();
         let once = px(&out, 250, 500);
         assert_ne!(once, [255, 255, 255, 255]);
         assert!(
@@ -1561,7 +1631,7 @@ mod tests {
                 ..style("#000000")
             },
         );
-        let out = Renderer::new(src).export(&doc, None);
+        let out = Renderer::new(src).export(&doc, None).unwrap();
         let shaft = px(&out, 400, 500);
         assert!(close(shaft, [128, 128, 128, 255], 1), "{shaft:?}");
         // Near the tip the head's strokes lie on the shaft.
@@ -1584,7 +1654,7 @@ mod tests {
                 },
                 style("#ff00ff"),
             );
-            Renderer::new(clear.clone()).export(&doc, None)
+            Renderer::new(clear.clone()).export(&doc, None).unwrap()
         };
         // Medium is 4 px here, so 4 px off the centre line is 2 px past
         // the edge of the line.
@@ -1606,9 +1676,9 @@ mod tests {
             },
             style("#e5484d"),
         );
-        assert_eq!(Renderer::new(src.clone()).export(&doc, None), src);
+        assert_eq!(Renderer::new(src.clone()).export(&doc, None).unwrap(), src);
         // With a font the badge is drawn: its colour inside, white ring.
-        let out = Renderer::new(src).export(&doc, Some(&TextFont));
+        let out = Renderer::new(src).export(&doc, Some(&TextFont)).unwrap();
         assert_eq!(px(&out, 100, 100), [0xe5, 0x48, 0x4d, 255]);
     }
 
@@ -1655,19 +1725,53 @@ mod tests {
         );
         doc.set_background(Some(Background::default()));
         let mut r = Renderer::new(src);
-        r.export(&doc, Some(&TextFont));
+        r.export(&doc, Some(&TextFont)).unwrap();
         for scale in [1.0, 0.5, 0.001, 0.0, -1.0, f32::NAN, 3.0] {
-            r.view(&doc, Some(&TextFont), scale);
+            assert!(r.view(&doc, Some(&TextFont), scale).is_some(), "{scale}");
         }
-        // An empty picture comes back as it is.
-        let empty = Picture {
-            width: 0,
-            height: 0,
+    }
+
+    #[test]
+    fn export_failure_is_an_error() {
+        let mut doc = Document::new(100_000, 1000);
+        doc.add(
+            ShapeKind::Blur {
+                rect: rect(10.0, 10.0, 100.0, 100.0),
+            },
+            style("#000000"),
+        );
+        doc.set_background(Some(Background::default()));
+        // A frame over 80 million pixels even without padding. The bytes
+        // are never touched, so none are needed.
+        let huge = Renderer::new(Picture {
+            width: 100_000,
+            height: 1000,
             rgba: Vec::new(),
-        };
-        let mut r = Renderer::new(empty.clone());
-        assert_eq!(r.export(&doc, None), empty);
-        assert_eq!(r.view(&doc, None, 0.5), empty);
+        });
+        assert_eq!(
+            huge.export(&doc, None),
+            Err(ExportError::TooLarge {
+                pixels: 100_000_000
+            })
+        );
+        // Bytes that do not match the size, or no pixels at all: never the
+        // original handed back as if it were the edited picture.
+        for broken in [
+            Picture {
+                width: 10,
+                height: 10,
+                rgba: vec![0; 12],
+            },
+            Picture {
+                width: 0,
+                height: 0,
+                rgba: Vec::new(),
+            },
+        ] {
+            let mut r = Renderer::new(broken);
+            assert_eq!(r.export(&doc, None), Err(ExportError::Render));
+            assert_eq!(r.view(&doc, None, 0.5), None);
+        }
     }
 
     #[test]
@@ -1675,12 +1779,12 @@ mod tests {
         let mut doc = Document::new(1000, 600);
         doc.set_background(Some(Background::default()));
         let mut r = Renderer::new(smooth(1000, 600));
-        let v = r.view(&doc, None, 0.5);
+        let v = r.view(&doc, None, 0.5).unwrap();
         assert_eq!((v.width, v.height), (556, 356));
         // Out-of-range scales count as 1.
-        let v = r.view(&doc, None, 0.0);
+        let v = r.view(&doc, None, 0.0).unwrap();
         assert_eq!((v.width, v.height), (1112, 712));
-        let v = r.view(&doc, None, 2.0);
+        let v = r.view(&doc, None, 2.0).unwrap();
         assert_eq!((v.width, v.height), (1112, 712));
     }
 
@@ -1695,8 +1799,8 @@ mod tests {
             style("#000000"),
         );
         let mut r = Renderer::new(src);
-        let export = r.export(&doc, None);
-        let view = r.view(&doc, None, 0.5);
+        let export = r.export(&doc, None).unwrap();
+        let view = r.view(&doc, None, 0.5).unwrap();
         // The centre of each 20 px block lands on a 10 px block in the view.
         for (bx, by) in [(0, 0), (3, 4), (9, 9)] {
             let (x, y) = (100 + bx * 20 + 10, 100 + by * 20 + 10);
@@ -1773,7 +1877,7 @@ mod tests {
         }
         doc.set_background(Some(Background::default()));
         let mut r = Renderer::new(src);
-        r.view(&doc, None, 0.35);
+        assert!(r.view(&doc, None, 0.35).is_some());
         let runs = 20;
         let start = std::time::Instant::now();
         for _ in 0..runs {

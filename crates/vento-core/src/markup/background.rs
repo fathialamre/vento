@@ -301,14 +301,19 @@ pub fn layout(pic_w: u32, pic_h: u32, bg: Option<&Background>) -> Frame {
     layout_with_unit(pic_w, pic_h, bg, unit_px(pic_w.max(pic_h)))
 }
 
+/// The largest frame, in pixels, that layout makes when it can help it.
+pub const MAX_FRAME_PIXELS: u64 = 2 * MAX_PIXELS;
+
 /// The frame for a `pic_w` by `pic_h` picture when one reference unit is
 /// `unit` pixels (the renderer passes the unit of the uncropped picture, so
 /// a crop does not change the padding's weight). Without a background the
 /// frame is the picture. With one, padding is `padding` units. `Auto` adds
 /// it on every side; a fixed aspect takes the smallest frame of that ratio
-/// with at least the padding on every side, unless that frame would be
-/// larger than twice [`MAX_PIXELS`], when the `Auto` frame is used instead.
-/// The picture is centred, rounding down.
+/// with at least the padding on every side. No frame is larger than
+/// [`MAX_FRAME_PIXELS`] if that can be helped: a fixed aspect over it falls
+/// back to `Auto`, and an `Auto` frame over it gets the largest whole-pixel
+/// padding that fits, down to none (only a picture already over the limit
+/// gives a larger frame). The picture is centred, rounding down.
 pub fn layout_with_unit(pic_w: u32, pic_h: u32, bg: Option<&Background>, unit: f32) -> Frame {
     let Some(bg) = bg else {
         return Frame {
@@ -318,28 +323,54 @@ pub fn layout_with_unit(pic_w: u32, pic_h: u32, bg: Option<&Background>, unit: f
             pic_y: 0,
         };
     };
+    let (w, h) = (pic_w as u64, pic_h as u64);
     let pad = (bg.padding as f32 * unit).round() as u64;
-    let need_w = pic_w as u64 + 2 * pad;
-    let need_h = pic_h as u64 + 2 * pad;
-    let (width, height) = match bg.aspect.ratio() {
-        None => (need_w, need_h),
-        Some((rw, rh)) => {
-            // Whole-number arithmetic keeps exact ratios exact.
-            let width = need_w.max((need_h * rw).div_ceil(rh));
-            let height = (width * rh + rw / 2) / rw;
-            if width.saturating_mul(height) > 2 * MAX_PIXELS {
-                (need_w, need_h)
-            } else {
-                (width, height)
-            }
-        }
-    };
+    let fixed = bg.aspect.ratio().and_then(|(rw, rh)| {
+        // Whole-number arithmetic keeps exact ratios exact.
+        let need_w = w + 2 * pad;
+        let need_h = h + 2 * pad;
+        let width = need_w.max((need_h * rw).div_ceil(rh));
+        let height = (width * rh + rw / 2) / rw;
+        (width.saturating_mul(height) <= MAX_FRAME_PIXELS).then_some((width, height))
+    });
+    let (width, height) = fixed.unwrap_or_else(|| {
+        let pad = auto_padding(w, h, pad);
+        (w + 2 * pad, h + 2 * pad)
+    });
     Frame {
         width: width as u32,
         height: height as u32,
-        pic_x: ((width - pic_w as u64) / 2) as u32,
-        pic_y: ((height - pic_h as u64) / 2) as u32,
+        pic_x: ((width - w) / 2) as u32,
+        pic_y: ((height - h) / 2) as u32,
     }
+}
+
+/// The largest padding up to `pad` for which a `w` by `h` picture with that
+/// padding on every side stays within [`MAX_FRAME_PIXELS`]; 0 when even
+/// the bare picture does not.
+fn auto_padding(w: u64, h: u64, pad: u64) -> u64 {
+    let fits = |p: u64| (w + 2 * p).saturating_mul(h + 2 * p) <= MAX_FRAME_PIXELS;
+    if fits(pad) {
+        return pad;
+    }
+    if !fits(0) {
+        return 0;
+    }
+    // Root of (w + 2p)(h + 2p) = limit, then nudged onto whole pixels.
+    let (sum, prod, limit) = (
+        w as f64 + h as f64,
+        w as f64 * h as f64,
+        MAX_FRAME_PIXELS as f64,
+    );
+    let root = (-sum + (sum * sum - 4.0 * (prod - limit)).sqrt()) / 4.0;
+    let mut p = (root.max(0.0) as u64).min(pad);
+    while p > 0 && !fits(p) {
+        p -= 1;
+    }
+    while p < pad && fits(p + 1) {
+        p += 1;
+    }
+    p
 }
 
 #[cfg(test)]
@@ -594,6 +625,41 @@ mod tests {
         // An ordinary picture still gets its square.
         let f = layout(1000, 600, Some(&square));
         assert_eq!(f.width, f.height);
+    }
+
+    #[test]
+    fn auto_frame_is_capped() {
+        let bg = Background {
+            padding: 120,
+            ..Background::default()
+        };
+        // 120 units of 40 px would make a 49600x10600 frame (526 MP).
+        let f = layout(40000, 1000, Some(&bg));
+        assert!(
+            f.width as u64 * f.height as u64 <= 2 * MAX_PIXELS,
+            "{}x{}",
+            f.width,
+            f.height
+        );
+        assert!(f.pic_x + 40000 <= f.width && f.pic_y + 1000 <= f.height);
+        // The padding shrank as little as it could: one more pixel on each
+        // side would go over.
+        let pad = f.pic_x as u64;
+        assert_eq!(f.pic_y as u64, pad);
+        assert!((40000 + 2 * (pad + 1)) * (1000 + 2 * (pad + 1)) > 2 * MAX_PIXELS);
+    }
+
+    #[test]
+    fn scrolling_screenshot_is_capped() {
+        let f = layout(1290, 30000, Some(&Background::default()));
+        assert!(
+            f.width as u64 * f.height as u64 <= 2 * MAX_PIXELS,
+            "{}x{}",
+            f.width,
+            f.height
+        );
+        assert!(f.pic_x + 1290 <= f.width && f.pic_y + 30000 <= f.height);
+        assert!(f.pic_x > 0, "some padding is left");
     }
 
     #[test]
