@@ -1,7 +1,7 @@
 //! Markup: drawing on a picture. This module holds the platform-free
 //! pieces: the picture type, the reference units, the colour helpers, the
 //! shapes, the document with its undo history, the backgrounds and the
-//! renderer that turns them into pixels.
+//! renderer that turns them into pixels, and the window's tools.
 
 pub mod background;
 pub mod brush;
@@ -12,6 +12,7 @@ pub mod render;
 pub mod save;
 pub mod shape;
 pub mod text;
+pub mod tool;
 pub mod units;
 
 /// Largest picture Markup opens, in pixels (width times height).

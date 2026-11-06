@@ -16,6 +16,7 @@ use crate::geometry::{Layout, MAX_ACTIONS};
 use crate::markup::background::{Aspect, Preset, Shadow};
 use crate::markup::color::{Recent, Rgba};
 use crate::markup::shape::Brush;
+use crate::markup::tool::Tool;
 use crate::paths::PathFormat;
 use crate::rename::{Order, OrderBy, RenameMemory, Rule};
 use crate::trigger::{Modifier, Modifiers};
@@ -321,11 +322,6 @@ pub fn clamp_glass(v: u32) -> u32 {
     (v + GLASS_STEP / 2) / GLASS_STEP * GLASS_STEP
 }
 
-/// The tools Markup remembers, by settings key.
-const MARKUP_TOOLS: [&str; 10] = [
-    "select", "crop", "brush", "arrow", "box", "circle", "line", "step", "text", "blur",
-];
-
 /// What the Markup window remembers between windows and restarts: the last
 /// tool, brush, colour, opacity and line width, the recent colours and the
 /// Background panel's choices. Whether the background is on and its random
@@ -444,7 +440,7 @@ impl From<RawMarkup> for MarkupPrefs {
             recent = d.recent.clone();
         }
         MarkupPrefs {
-            tool: choice(&raw.tool, &|s| MARKUP_TOOLS.contains(&s), d.tool),
+            tool: choice(&raw.tool, &|s| Tool::from_key(s).is_some(), d.tool),
             brush: choice(&raw.brush, &|s| Brush::from_key(s).is_some(), d.brush),
             color: raw
                 .color

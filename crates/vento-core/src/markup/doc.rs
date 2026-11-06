@@ -291,6 +291,11 @@ impl Document {
         true
     }
 
+    /// Whether [`Document::redo`] has an undone edit to bring back.
+    pub fn can_redo(&self) -> bool {
+        self.cursor + 1 < self.history.len()
+    }
+
     /// Edits applied and not undone: snapshots from the first to the cursor.
     pub fn edit_count(&self) -> usize {
         self.cursor
@@ -389,6 +394,18 @@ mod tests {
         assert!(!doc.redo());
         arrow(&mut doc);
         assert!(!doc.redo());
+    }
+
+    #[test]
+    fn can_redo_follows_the_undone_edits() {
+        let mut doc = Document::new(800, 600);
+        assert!(!doc.can_redo());
+        arrow(&mut doc);
+        assert!(!doc.can_redo());
+        doc.undo();
+        assert!(doc.can_redo());
+        doc.redo();
+        assert!(!doc.can_redo());
     }
 
     #[test]

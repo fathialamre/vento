@@ -1,0 +1,972 @@
+// The Markup window: one picture with the shapes drawn over it. A toolbar
+// of tools (Select, Crop | Brush ▾, Arrow, Box, Circle, Line, Step, Text,
+// Blur | the colour and four recent colours | three line widths | Background
+// | Undo, Redo) sits above the picture, which is scaled to fit its area on
+// the well colour; a footer with the edit count and Save ▴ sits below it.
+// Rust draws the picture with its shapes into `picture` and handles every
+// press, drag and key; this file draws the picture, the shape being drawn
+// (until the button goes up), the selection's handles, the crop rectangle,
+// the text being typed, the brushes menu and the question on closing with
+// edits. The toolbar and footer mirror in a
+// right-to-left language; the picture never does.
+
+import { LineText, Theme } from "theme.slint";
+import { Card, IconTool, PlainButton, PopoverHead, PrimaryButton, ToolGap } from "window_parts.slint";
+
+// A rectangle over the picture, in points from the picture area's
+// top-left: the selection's outline or the crop. Hidden unless `visible`.
+export struct MarkupBox { x: length, y: length, w: length, h: length, visible: bool }
+
+// A handle of the selected shape or of the crop, in points from the
+// picture area's top-left: its centre.
+export struct MarkupHandle { x: length, y: length }
+
+// A thin upright line between groups of tools, with room either side.
+component Divider inherits VerticalLayout {
+    alignment: center;
+    padding-left: 4px;
+    padding-right: 4px;
+
+    ToolGap { }
+}
+
+// The Colour button: the current colour inside a ring of every hue, over
+// its label.
+component ColourTool inherits Rectangle {
+    in property <color> tint;
+    in property <bool> on;
+    callback clicked();
+
+    min-width: max(46px, colour-label.preferred-width + 14px);
+    border-radius: 7px;
+    background: self.on ? Theme.accent-soft : touch.pressed ? Theme.hover : touch.has-hover ? Theme.surface : transparent;
+    accessible-role: button;
+    accessible-label: @tr("Colour");
+    accessible-action-default => { self.clicked(); }
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 3px;
+
+        HorizontalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: 18px;
+                height: 18px;
+                border-radius: 9px;
+                background: @conic-gradient(#ff3b30 0deg, #ffcc00 60deg, #34c759 120deg, #00c7be 180deg, #0a84ff 240deg, #af52de 300deg, #ff3b30 360deg);
+
+                Rectangle {
+                    x: 3px;
+                    y: 3px;
+                    width: 12px;
+                    height: 12px;
+                    border-radius: 6px;
+                    border-width: 1.5px;
+                    border-color: Theme.bg;
+                    background: root.tint;
+                }
+            }
+        }
+
+        colour-label := Text {
+            text: @tr("Colour");
+            font-size: 11px;
+            color: root.on ? Theme.accent : Theme.text;
+            horizontal-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+// A recent colour: a dot that picks it, ringed while it is the current one.
+component Swatch inherits Rectangle {
+    in property <color> tint;
+    in property <bool> current;
+    callback clicked();
+
+    width: 22px;
+    height: 22px;
+    border-radius: 11px;
+    border-width: self.current ? 2px : 0px;
+    border-color: Theme.accent;
+    background: touch.has-hover ? Theme.surface : transparent;
+    accessible-role: button;
+    accessible-label: @tr("Recent colours");
+    accessible-action-default => { self.clicked(); }
+
+    Rectangle {
+        x: 4px;
+        y: 4px;
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        border-width: 1px;
+        border-color: Theme.border;
+        background: root.tint;
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+// A line width: a dot of its size, tinted while it is the one picked.
+component WidthDot inherits Rectangle {
+    in property <length> dot;
+    in property <string> name;
+    in property <bool> on;
+    callback clicked();
+
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: self.on ? Theme.accent-soft : touch.has-hover ? Theme.surface : transparent;
+    accessible-role: button;
+    accessible-label: self.name;
+    accessible-action-default => { self.clicked(); }
+
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: root.dot;
+        height: root.dot;
+        border-radius: root.dot / 2;
+        background: root.on ? Theme.accent : Theme.text;
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+// A row of the brushes menu: a tick for the current kind, its name and a
+// stroke of it in the current colour.
+component BrushRow inherits Rectangle {
+    in property <string> name;
+    in property <bool> on;
+    in property <color> tint;
+    // The stroke's width and opacity, and whether it glows (Neon).
+    in property <length> stroke;
+    in property <float> alpha: 1;
+    in property <bool> glow;
+    callback chosen();
+
+    height: 34px;
+    border-radius: 7px;
+    background: touch.pressed ? Theme.hover : touch.has-hover ? Theme.surface : transparent;
+    accessible-role: button;
+    accessible-label: self.name;
+    accessible-checked: self.on;
+    accessible-action-default => { self.chosen(); }
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 10px;
+        spacing: 8px;
+
+        Rectangle {
+            layout-order: Theme.rtl ? 2 : 0;
+            width: 16px;
+
+            if root.on: Image {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: 14px;
+                height: 14px;
+                source: @image-url("icons/check.svg");
+                colorize: Theme.accent;
+            }
+        }
+
+        Text {
+            layout-order: Theme.rtl ? 1 : 1;
+            horizontal-stretch: 1;
+            text: root.name;
+            font-size: 12.5px;
+            color: Theme.text;
+            vertical-alignment: center;
+            horizontal-alignment: Theme.rtl ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+        }
+
+        Rectangle {
+            layout-order: Theme.rtl ? 0 : 2;
+            width: 64px;
+
+            if root.glow: Path {
+                width: 60px;
+                height: 18px;
+                y: (parent.height - self.height) / 2;
+                commands: "M 2 12 C 14 2 24 18 36 9 S 52 4 58 8";
+                stroke: root.tint.transparentize(0.7);
+                stroke-width: root.stroke + 6px;
+                stroke-line-cap: round;
+            }
+
+            Path {
+                width: 60px;
+                height: 18px;
+                y: (parent.height - self.height) / 2;
+                commands: "M 2 12 C 14 2 24 18 36 9 S 52 4 58 8";
+                stroke: root.tint.transparentize(1 - root.alpha);
+                stroke-width: root.stroke;
+                stroke-line-cap: round;
+            }
+        }
+    }
+
+    touch := TouchArea {
+        clicked => { root.chosen(); }
+    }
+}
+
+// A handle: a white circle with an edge in the shape's colour.
+component Knob inherits Rectangle {
+    in property <color> edge;
+
+    width: 10px;
+    height: 10px;
+    border-radius: 5px;
+    border-width: 2px;
+    border-color: root.edge;
+    background: white;
+}
+
+export component MarkupWindow inherits Window {
+    default-font-family: Theme.font-family;
+    default-font-size: 13px;
+    title: root.heading;
+    preferred-width: 1040px;
+    preferred-height: 700px;
+    min-width: 1040px;
+    min-height: 700px;
+    background: Theme.bg;
+    forward-focus: keys;
+
+    // The window title: "Markup — shot.png".
+    in property <string> heading;
+    // The picture with its shapes, as Rust drew it, and where it sits in
+    // the picture area, in points.
+    in property <image> picture;
+    in property <length> pic-x;
+    in property <length> pic-y;
+    in property <length> pic-w;
+    in property <length> pic-h;
+    // The footer's edit count: "6 edits".
+    in property <string> edit-text;
+    // The tool (0 Select, 1 Crop, 2 Brush, 3 Arrow, 4 Box, 5 Circle,
+    // 6 Line, 7 Step, 8 Text, 9 Blur), the brush kind (0 Pen, 1 Marker,
+    // 2 Highlighter, 3 Pencil, 4 Neon), the colour, the four recent
+    // colours and the line width (0 thin, 1 medium, 2 thick).
+    in property <int> tool;
+    in property <int> brush;
+    in property <color> current-color;
+    in property <[color]> recent;
+    in property <int> width-ix: 1;
+    in property <bool> can-undo;
+    in property <bool> can-redo;
+    // The Background panel is open.
+    in property <bool> bg-panel;
+    // The popover open: 0 none, 1 brushes, 2 colours, 3 save.
+    in-out property <int> popup;
+    // The selected shape's outline and handles, in the handles' colour.
+    in property <MarkupBox> selection;
+    in property <[MarkupHandle]> handles;
+    in property <color> handle-color: Theme.accent;
+    // The Crop tool's rectangle and its corners.
+    in property <MarkupBox> crop;
+    in property <[MarkupHandle]> crop-handles;
+    // The text being typed with the Text tool: the label's box, its corner
+    // radius and padding, the text's size, the label's fill and ink, and
+    // the words.
+    in property <bool> editing;
+    in property <MarkupBox> edit-box;
+    in property <length> edit-radius;
+    in property <length> edit-pad-x;
+    in property <length> edit-pad-y;
+    in property <length> edit-font-size: 18px;
+    in property <color> edit-fill;
+    in property <color> edit-ink;
+    in-out property <string> edit-value;
+    // The shape being drawn, until the button goes up: path commands in
+    // points from the picture area's top-left (empty for none), its line
+    // width and colour (opacity included), whether its ends are round, and
+    // whether it is a blur (a filled area).
+    in property <string> draft-path;
+    in property <length> draft-width;
+    in property <color> draft-color;
+    in property <bool> draft-round: true;
+    in property <bool> draft-blur;
+    // The question on closing with edits.
+    in property <bool> sheet-open;
+
+    // The picture area's size, for Rust to fit the picture into.
+    out property <length> area-width: area.width;
+    out property <length> area-height: area.height;
+
+    // The picture area was resized.
+    callback area-changed();
+    // The left button went down, moved (while down) or went up over the
+    // picture area, in points from its top-left, with Shift.
+    callback pointer-down(length, length, bool);
+    callback pointer-move(length, length, bool);
+    callback pointer-up(length, length);
+    // The toolbar.
+    callback pick-tool(int);
+    callback pick-brush(int);
+    callback pick-width(int);
+    callback pick-recent(int);
+    callback colour-clicked();
+    callback background-clicked();
+    callback undo();
+    callback redo();
+    // The footer's Save ▴.
+    callback save-clicked();
+    // A key, with ⌘ (Ctrl on Linux and Windows) and Shift: true when Rust
+    // used it.
+    callback key(string, bool, bool) -> bool;
+    // The text being typed ends (Escape), with its words.
+    callback text-commit(string);
+    // The text being typed changed.
+    callback text-edited(string);
+    // A popover dismissed with a click outside it.
+    callback popup-dismissed();
+    // The closing question's buttons.
+    callback sheet-discard();
+    callback sheet-keep();
+
+    // The brushes, by kind, as the menu and the Brush tool name them.
+    property <[string]> brush-names: [
+        @tr("Pen"),
+        @tr("Marker"),
+        @tr("Highlighter"),
+        @tr("Pencil"),
+        @tr("Neon"),
+    ];
+    // Shift is held, for moves (their event does not say).
+    property <bool> shift-held;
+    // The tools are held while the question shows.
+    property <bool> locked: root.sheet-open;
+
+    changed editing => {
+        if (!self.editing) {
+            keys.focus();
+        }
+    }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            root.shift-held = event.modifiers.shift;
+            if (root.editing && event.text == Key.Escape) {
+                root.text-commit(root.edit-value);
+                return accept;
+            }
+            // `control` is ⌘ on a Mac.
+            if (root.key(event.text, event.modifiers.control, event.modifiers.shift)) {
+                return accept;
+            }
+            return reject;
+        }
+        key-released(event) => {
+            root.shift-held = event.modifiers.shift;
+            return reject;
+        }
+
+        VerticalLayout {
+            // The toolbar.
+            Rectangle {
+                height: 56px;
+
+                HorizontalLayout {
+                    padding: 6px;
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    spacing: 2px;
+
+                    IconTool {
+                        layout-order: Theme.rtl ? 20 : 0;
+                        icon: @image-url("icons/pointer.svg");
+                        label: @tr("Markup tool" => "Select");
+                        on: root.tool == 0;
+                        enabled: !root.locked;
+                        clicked => { root.pick-tool(0); }
+                    }
+
+                    IconTool {
+                        layout-order: Theme.rtl ? 19 : 1;
+                        icon: @image-url("icons/crop.svg");
+                        label: @tr("Markup tool" => "Crop");
+                        on: root.tool == 1;
+                        enabled: !root.locked;
+                        clicked => { root.pick-tool(1); }
+                    }
+
+                    Divider {
+                        layout-order: Theme.rtl ? 18 : 2;
+                    }
+
+                    brush-button := IconTool {
+                        layout-order: Theme.rtl ? 17 : 3;
+                        icon: @image-url("icons/brush.svg");
+                        label: root.brush-names[root.brush] + " ▾";
+                        name: @tr("Brushes");
+                        on: root.tool == 2 || root.popup == 1;
+                        enabled: !root.locked;
+                        clicked => { root.pick-tool(2); }
+                    }
+
+                    IconTool {
+                        layout-order: Theme.rtl ? 16 : 4;
+                        icon: @image-url("icons/arrow-up-right.svg");
+                        label: @tr("Markup tool" => "Arrow");
+                        on: root.tool == 3;
+                        enabled: !root.locked;
+                        clicked => { root.pick-tool(3); }
+                    }
+
+                    IconTool {
+                        layout-order: Theme.rtl ? 15 : 5;
+                        icon: @image-url("icons/square.svg");
+                        label: @tr("Markup tool" => "Box");
+                        on: root.tool == 4;
+                        enabled: !root.locked;
+                        clicked => { root.pick-tool(4); }
+                    }
+
+                    IconTool {
+                        layout-order: Theme.rtl ? 14 : 6;
+                        icon: @image-url("icons/circle.svg");
+                        label: @tr("Markup tool" => "Circle");
+                        on: root.tool == 5;
+                        enabled: !root.locked;
+                        clicked => { root.pick-tool(5); }
+                    }
+
+                    IconTool {
+                        layout-order: Theme.rtl ? 13 : 7;
+                        icon: @image-url("icons/line.svg");
+                        label: @tr("Markup tool" => "Line");
+                        on: root.tool == 6;
+                        enabled: !root.locked;
+                        clicked => { root.pick-tool(6); }
+                    }
+
+                    IconTool {
+                        layout-order: Theme.rtl ? 12 : 8;
+                        icon: @image-url("icons/circle-number-1.svg");
+                        label: @tr("Markup tool" => "Step");
+                        on: root.tool == 7;
+                        enabled: !root.locked;
+                        clicked => { root.pick-tool(7); }
+                    }
+
+                    IconTool {
+                        layout-order: Theme.rtl ? 11 : 9;
+                        icon: @image-url("icons/letter-t.svg");
+                        label: @tr("Markup tool" => "Text");
+                        on: root.tool == 8;
+                        enabled: !root.locked;
+                        clicked => { root.pick-tool(8); }
+                    }
+
+                    IconTool {
+                        layout-order: Theme.rtl ? 10 : 10;
+                        icon: @image-url("icons/blur.svg");
+                        label: @tr("Markup tool" => "Blur");
+                        on: root.tool == 9;
+                        enabled: !root.locked;
+                        clicked => { root.pick-tool(9); }
+                    }
+
+                    Divider {
+                        layout-order: Theme.rtl ? 9 : 11;
+                    }
+
+                    ColourTool {
+                        layout-order: Theme.rtl ? 8 : 12;
+                        tint: root.current-color;
+                        on: root.popup == 2;
+                        clicked => { root.colour-clicked(); }
+                    }
+
+                    HorizontalLayout {
+                        layout-order: Theme.rtl ? 7 : 13;
+                        alignment: center;
+                        spacing: 1px;
+                        accessible-role: list;
+                        accessible-label: @tr("Recent colours");
+
+                        // Newest first, from the start side.
+                        for c[i] in root.recent: VerticalLayout {
+                            layout-order: Theme.rtl ? root.recent.length - 1 - i : i;
+                            alignment: center;
+
+                            Swatch {
+                                tint: c;
+                                current: c == root.current-color;
+                                clicked => { root.pick-recent(i); }
+                            }
+                        }
+                    }
+
+                    Divider {
+                        layout-order: Theme.rtl ? 6 : 14;
+                    }
+
+                    HorizontalLayout {
+                        layout-order: Theme.rtl ? 5 : 15;
+                        alignment: center;
+                        spacing: 1px;
+                        accessible-role: list;
+                        accessible-label: @tr("Line width");
+
+                        VerticalLayout {
+                            layout-order: Theme.rtl ? 2 : 0;
+                            alignment: center;
+
+                            WidthDot {
+                                dot: 4px;
+                                name: @tr("Line width" => "Thin");
+                                on: root.width-ix == 0;
+                                clicked => { root.pick-width(0); }
+                            }
+                        }
+
+                        VerticalLayout {
+                            layout-order: Theme.rtl ? 1 : 1;
+                            alignment: center;
+
+                            WidthDot {
+                                dot: 7px;
+                                name: @tr("Line width" => "Medium");
+                                on: root.width-ix == 1;
+                                clicked => { root.pick-width(1); }
+                            }
+                        }
+
+                        VerticalLayout {
+                            layout-order: Theme.rtl ? 0 : 2;
+                            alignment: center;
+
+                            WidthDot {
+                                dot: 11px;
+                                name: @tr("Line width" => "Thick");
+                                on: root.width-ix == 2;
+                                clicked => { root.pick-width(2); }
+                            }
+                        }
+                    }
+
+                    // Pushes Background, Undo and Redo to the far end.
+                    Rectangle {
+                        layout-order: Theme.rtl ? 4 : 16;
+                        horizontal-stretch: 1;
+                    }
+
+                    IconTool {
+                        layout-order: Theme.rtl ? 3 : 17;
+                        icon: @image-url("icons/background.svg");
+                        label: @tr("Background");
+                        on: root.bg-panel;
+                        enabled: !root.locked;
+                        clicked => { root.background-clicked(); }
+                    }
+
+                    Divider {
+                        layout-order: Theme.rtl ? 2 : 18;
+                    }
+
+                    // The arrows point back and forward along the reading
+                    // direction.
+                    IconTool {
+                        layout-order: Theme.rtl ? 1 : 19;
+                        icon: Theme.rtl ? @image-url("icons/arrow-forward-up.svg") : @image-url("icons/arrow-back-up.svg");
+                        label: @tr("Undo");
+                        enabled: root.can-undo && !root.locked;
+                        clicked => { root.undo(); }
+                    }
+
+                    IconTool {
+                        layout-order: Theme.rtl ? 0 : 20;
+                        icon: Theme.rtl ? @image-url("icons/arrow-back-up.svg") : @image-url("icons/arrow-forward-up.svg");
+                        label: @tr("Redo");
+                        enabled: root.can-redo && !root.locked;
+                        clicked => { root.redo(); }
+                    }
+                }
+
+                Rectangle {
+                    y: parent.height - 1px;
+                    height: 1px;
+                    background: Theme.separator;
+                }
+            }
+
+            // The picture on the well colour. It never mirrors.
+            area := Rectangle {
+                vertical-stretch: 1;
+                background: Theme.surface;
+                clip: true;
+
+                changed width => { root.area-changed(); }
+                changed height => { root.area-changed(); }
+
+                canvas := TouchArea {
+                    mouse-cursor: root.tool == 0 ? MouseCursor.default : root.tool == 8 ? MouseCursor.text : MouseCursor.crosshair;
+                    enabled: !root.locked;
+                    pointer-event(event) => {
+                        root.shift-held = event.modifiers.shift;
+                        if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                            root.pointer-down(self.mouse-x, self.mouse-y, event.modifiers.shift);
+                        }
+                        if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
+                            root.pointer-up(self.mouse-x, self.mouse-y);
+                        }
+                        if (event.kind == PointerEventKind.cancel) {
+                            root.pointer-up(self.mouse-x, self.mouse-y);
+                        }
+                    }
+                    // `pressed` follows the left button only.
+                    moved => {
+                        if (self.pressed) {
+                            root.pointer-move(self.mouse-x, self.mouse-y, root.shift-held);
+                        }
+                    }
+                }
+
+                Image {
+                    x: root.pic-x;
+                    y: root.pic-y;
+                    width: root.pic-w;
+                    height: root.pic-h;
+                    source: root.picture;
+                    image-fit: fill;
+                    accessible-role: image;
+                    accessible-label: root.heading;
+                }
+
+                // The shape being drawn.
+                if root.draft-path != "": Path {
+                    x: 0;
+                    y: 0;
+                    width: parent.width;
+                    height: parent.height;
+                    viewbox-x: 0;
+                    viewbox-y: 0;
+                    viewbox-width: self.width / 1px;
+                    viewbox-height: self.height / 1px;
+                    commands: root.draft-path;
+                    stroke: root.draft-blur ? #ffffffcc : root.draft-color;
+                    stroke-width: root.draft-blur ? 1px : root.draft-width;
+                    stroke-line-cap: root.draft-round ? round : butt;
+                    fill: root.draft-blur ? #8e8e9399 : transparent;
+                }
+
+                // The crop: the parts of the picture left out are dimmed.
+                if root.crop.visible: Rectangle {
+                    x: root.pic-x;
+                    y: root.pic-y;
+                    width: root.pic-w;
+                    height: root.pic-h;
+
+                    property <length> left: root.crop.x - root.pic-x;
+                    property <length> top: root.crop.y - root.pic-y;
+
+                    Rectangle {
+                        x: 0;
+                        y: 0;
+                        width: parent.width;
+                        height: max(0px, parent.top);
+                        background: #00000080;
+                    }
+
+                    Rectangle {
+                        x: 0;
+                        y: parent.top + root.crop.h;
+                        width: parent.width;
+                        height: max(0px, parent.height - self.y);
+                        background: #00000080;
+                    }
+
+                    Rectangle {
+                        x: 0;
+                        y: max(0px, parent.top);
+                        width: max(0px, parent.left);
+                        height: root.crop.h;
+                        background: #00000080;
+                    }
+
+                    Rectangle {
+                        x: parent.left + root.crop.w;
+                        y: max(0px, parent.top);
+                        width: max(0px, parent.width - self.x);
+                        height: root.crop.h;
+                        background: #00000080;
+                    }
+                }
+
+                if root.crop.visible: Rectangle {
+                    x: root.crop.x;
+                    y: root.crop.y;
+                    width: root.crop.w;
+                    height: root.crop.h;
+                    border-width: 1.5px;
+                    border-color: white;
+                }
+
+                for h in root.crop-handles: Knob {
+                    x: h.x - self.width / 2;
+                    y: h.y - self.height / 2;
+                    edge: Theme.accent;
+                }
+
+                // The selected shape.
+                if root.selection.visible: Rectangle {
+                    x: root.selection.x;
+                    y: root.selection.y;
+                    width: root.selection.w;
+                    height: root.selection.h;
+                    border-width: 1px;
+                    border-color: root.handle-color;
+                }
+
+                for h in root.handles: Knob {
+                    x: h.x - self.width / 2;
+                    y: h.y - self.height / 2;
+                    edge: root.handle-color;
+                }
+
+                // The text being typed, on its label.
+                if root.editing: Rectangle {
+                    x: root.edit-box.x;
+                    y: root.edit-box.y;
+                    width: root.edit-box.w;
+                    height: root.edit-box.h;
+                    border-radius: root.edit-radius;
+                    background: root.edit-fill;
+
+                    editor := TextInput {
+                        x: root.edit-pad-x;
+                        y: root.edit-pad-y;
+                        width: max(1px, parent.width - 2 * root.edit-pad-x);
+                        height: max(1px, parent.height - 2 * root.edit-pad-y);
+                        text <=> root.edit-value;
+                        single-line: false;
+                        font-family: "IBM Plex Sans Arabic";
+                        font-weight: 600;
+                        font-size: root.edit-font-size;
+                        color: root.edit-ink;
+                        selection-background-color: root.edit-ink.transparentize(0.6);
+                        accessible-label: @tr("Markup tool" => "Text");
+                        edited => { root.text-edited(self.text); }
+                        init => { self.focus(); }
+                    }
+                }
+            }
+
+            // The footer.
+            Rectangle {
+                height: 46px;
+
+                Rectangle {
+                    y: 0;
+                    height: 1px;
+                    background: Theme.separator;
+                }
+
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 8px;
+
+                    LineText {
+                        layout-order: Theme.rtl ? 1 : 0;
+                        horizontal-stretch: 1;
+                        horizontal-alignment: Theme.rtl ? right : left;
+                        text: root.edit-text;
+                        font-size: 11px;
+                        color: Theme.muted;
+                        vertical-alignment: center;
+                    }
+
+                    VerticalLayout {
+                        layout-order: Theme.rtl ? 0 : 1;
+                        alignment: center;
+
+                        save-button := PrimaryButton {
+                            label: @tr("Save") + " ▴";
+                            enabled: !root.locked;
+                            clicked => { root.save-clicked(); }
+                        }
+                    }
+                }
+            }
+        }
+
+        // A click outside an open popover dismisses it.
+        if root.popup != 0: TouchArea {
+            clicked => { root.popup-dismissed(); }
+        }
+
+        if root.popup == 1: Card {
+            width: 240px;
+            height: brushes-col.preferred-height;
+            x: max(8px, min(root.width - self.width - 8px,
+                Theme.rtl ? brush-button.absolute-position.x + brush-button.width - self.width
+                    : brush-button.absolute-position.x));
+            y: 62px;
+            arrow-x: max(16px, min(self.width - 16px,
+                brush-button.absolute-position.x + brush-button.width / 2 - self.x));
+
+            brushes-col := VerticalLayout {
+                padding: 8px;
+                spacing: 1px;
+
+                BrushRow {
+                    name: root.brush-names[0];
+                    on: root.brush == 0;
+                    tint: root.current-color;
+                    stroke: 2px;
+                    chosen => { root.pick-brush(0); }
+                }
+
+                BrushRow {
+                    name: root.brush-names[1];
+                    on: root.brush == 1;
+                    tint: root.current-color;
+                    stroke: 5px;
+                    chosen => { root.pick-brush(1); }
+                }
+
+                BrushRow {
+                    name: root.brush-names[2];
+                    on: root.brush == 2;
+                    tint: root.current-color;
+                    stroke: 10px;
+                    alpha: 0.35;
+                    chosen => { root.pick-brush(2); }
+                }
+
+                BrushRow {
+                    name: root.brush-names[3];
+                    on: root.brush == 3;
+                    tint: root.current-color;
+                    stroke: 1.5px;
+                    alpha: 0.85;
+                    chosen => { root.pick-brush(3); }
+                }
+
+                BrushRow {
+                    name: root.brush-names[4];
+                    on: root.brush == 4;
+                    tint: root.current-color;
+                    stroke: 2px;
+                    glow: true;
+                    chosen => { root.pick-brush(4); }
+                }
+            }
+        }
+
+        // The Save menu, over the footer's Save ▴ (its choices come with
+        // the save flows).
+        if root.popup == 3: Card {
+            width: 300px;
+            height: save-col.preferred-height;
+            x: Theme.rtl ? 8px : root.width - self.width - 8px;
+            y: root.height - 46px - self.height - 6px;
+
+            save-col := VerticalLayout {
+                padding: 14px;
+
+                PopoverHead {
+                    icon: @image-url("icons/download.svg");
+                    title: @tr("Save");
+                    subtitle: @tr("Save the marked-up image");
+                }
+            }
+        }
+
+        // Closing with edits: over the whole window.
+        if root.sheet-open: Rectangle {
+            x: 0;
+            y: 0;
+            width: root.width;
+            height: root.height;
+            background: #00000050;
+
+            // Nothing under the sheet can be clicked.
+            TouchArea { }
+
+            Card {
+                x: (parent.width - self.width) / 2;
+                y: max(24px, (parent.height - self.height) / 3);
+                width: min(300px, parent.width - 32px);
+                height: sheet-col.preferred-height;
+
+                sheet-col := VerticalLayout {
+                    padding: 20px;
+                    padding-bottom: 16px;
+                    spacing: 6px;
+
+                    HorizontalLayout {
+                        alignment: center;
+
+                        Rectangle {
+                            width: 46px;
+                            height: 46px;
+                            border-radius: 12px;
+                            background: Theme.accent-soft;
+
+                            Image {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                width: 24px;
+                                height: 24px;
+                                source: @image-url("icons/pencil.svg");
+                                colorize: Theme.accent;
+                            }
+                        }
+                    }
+
+                    Rectangle { height: 4px; }
+
+                    Text {
+                        text: @tr("Discard edits?");
+                        font-size: 13.5px;
+                        font-weight: 600;
+                        color: Theme.text;
+                        wrap: word-wrap;
+                        horizontal-alignment: center;
+                    }
+
+                    Text {
+                        text: @tr("The original stays as it is.");
+                        font-size: 12px;
+                        color: Theme.muted;
+                        wrap: word-wrap;
+                        horizontal-alignment: center;
+                    }
+
+                    Rectangle { height: 8px; }
+
+                    PrimaryButton {
+                        height: 32px;
+                        label: @tr("Keep editing");
+                        clicked => { root.sheet-keep(); }
+                    }
+
+                    PlainButton {
+                        height: 32px;
+                        label: @tr("Discard");
+                        danger: true;
+                        clicked => { root.sheet-discard(); }
+                    }
+                }
+            }
+        }
+    }
+}

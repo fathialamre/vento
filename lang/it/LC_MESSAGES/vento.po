@@ -177,7 +177,7 @@ msgstr "Audio"
 msgid "Automatic (system language)"
 msgstr "Automatica (lingua di sistema)"
 
-#: crates/vento/src/main.rs:462
+#: crates/vento/src/main.rs:473
 msgid "Awake ends in 5 min"
 msgstr "Mantieni attivo termina tra 5 min"
 
@@ -213,6 +213,10 @@ msgstr "Indietro"
 msgid "Back to kinds"
 msgstr "Torna ai tipi"
 
+#: crates/vento/ui/markup.slint:558
+msgid "Background"
+msgstr "Sfondo"
+
 #: crates/vento/ui/rename.slint:857
 msgid "Before name"
 msgstr "Prima del nome"
@@ -224,6 +228,10 @@ msgstr "Più grandi all'interno"
 #: crates/vento/src/whats_new_window/mod.rs:486
 msgid "Bring back anything you copied earlier"
 msgstr "Recupera ciò che hai copiato in precedenza"
+
+#: crates/vento/ui/markup.slint:406
+msgid "Brushes"
+msgstr "Pennelli"
 
 #: crates/vento/ui/rename.slint:485
 msgid "Builds every name from parts"
@@ -392,6 +400,10 @@ msgstr "Scorciatoia Appunti"
 #: crates/vento/ui/pocket.slint:462
 msgid "Close preview"
 msgstr "Chiudi anteprima"
+
+#: crates/vento/ui/markup.slint:43
+msgid "Colour"
+msgstr "Colore"
 
 #: crates/vento/ui/settings_pages.slint:1632
 msgid "Colours of the Quick panel and this window"
@@ -589,7 +601,7 @@ msgstr "Impossibile aprire l'immagine: {reason}"
 msgid "Couldn't open the terminal: {reason}"
 msgstr "Impossibile aprire il terminale: {reason}"
 
-#: crates/vento/src/pocket/mod.rs:155
+#: crates/vento/src/pocket/mod.rs:156
 msgid "Couldn't open: {reason}"
 msgstr "Impossibile aprire: {reason}"
 
@@ -633,7 +645,7 @@ msgstr "Impossibile sostituire Vento"
 msgid "Couldn't save settings: {error}"
 msgstr "Impossibile salvare le impostazioni: {error}"
 
-#: crates/vento/src/pocket/mod.rs:2930
+#: crates/vento/src/pocket/mod.rs:2964
 msgid "Couldn't save the Pocket: {error}"
 msgstr "Impossibile salvare la Tasca: {error}"
 
@@ -701,9 +713,13 @@ msgstr "Cifre"
 msgid "Dims the screen so you can pick the text to copy"
 msgstr "Oscura lo schermo per scegliere il testo da copiare"
 
-#: crates/vento/ui/pdf.slint:1366
+#: crates/vento/ui/markup.slint:932
 msgid "Discard"
 msgstr "Scarta"
+
+#: crates/vento/ui/markup.slint:906
+msgid "Discard edits?"
+msgstr "Scartare le modifiche?"
 
 #: crates/vento-core/src/pocket_kind.rs:41
 msgid "Documents"
@@ -713,7 +729,7 @@ msgstr "Documenti"
 msgid "Done"
 msgstr "Fine"
 
-#: crates/vento/src/main.rs:672
+#: crates/vento/src/main.rs:683
 msgid "Downloading {v}…"
 msgstr "Download di {v}…"
 
@@ -757,11 +773,11 @@ msgstr[1] "Trascina {n}"
 msgid "Drop to add"
 msgstr "Rilascia per aggiungere"
 
-#: crates/vento-core/src/screenshots.rs:236
+#: crates/vento-core/src/screenshots.rs:285
 msgid "Earlier"
 msgstr "Precedenti"
 
-#: crates/vento-core/src/screenshots.rs:227
+#: crates/vento-core/src/screenshots.rs:276
 msgid "Earlier this week"
 msgstr "Questa settimana"
 
@@ -921,6 +937,10 @@ msgstr "Alone"
 msgid "Hide files"
 msgstr "Nascondi file"
 
+#: crates/vento/ui/markup.slint:336
+msgid "Highlighter"
+msgstr "Evidenziatore"
+
 #: crates/vento/src/exec.rs:343
 msgid "Hold on Convert to pick a format"
 msgstr "Soffermati su Converti per scegliere un formato"
@@ -1037,6 +1057,10 @@ msgstr "Mantieni Vento aggiornato"
 msgid "Keep a copy"
 msgstr "Conserva una copia"
 
+#: crates/vento/ui/markup.slint:926
+msgid "Keep editing"
+msgstr "Continua a modificare"
+
 #: crates/vento/src/whats_new_window/mod.rs:485
 msgid "Keep files at hand while you move between apps"
 msgstr "Tieni i file a portata di mano mentre passi da un'app all'altra"
@@ -1113,6 +1137,10 @@ msgstr "Chiaro"
 msgid "Light, dark, or as your system is set"
 msgstr "Chiaro, scuro o come il sistema"
 
+#: crates/vento/ui/markup.slint:513
+msgid "Line width"
+msgstr "Spessore della linea"
+
 #: crates/vento/src/pocket/clip.rs:965
 msgid "Link"
 msgstr "Link"
@@ -1145,9 +1173,25 @@ msgstr "MB"
 msgid "Mail"
 msgstr "Mail"
 
+#: crates/vento/ui/markup.slint:335
+msgid "Marker"
+msgstr "Pennarello"
+
 #: crates/vento-core/src/actions.rs:118
 msgid "Markup"
 msgstr "Annota"
+
+#: crates/vento/src/markup/logic.rs:112
+msgid "Markup can't open this picture"
+msgstr "Annota non riesce ad aprire questa immagine"
+
+#: crates/vento/src/markup/logic.rs:103
+msgid "Markup opens one picture at a time"
+msgstr "Annota apre un'immagine alla volta"
+
+#: crates/vento/src/markup/logic.rs:341
+msgid "Markup — {name}"
+msgstr "Annota — {name}"
 
 #: crates/vento/ui/rename.slint:833
 msgid "Match case"
@@ -1253,6 +1297,10 @@ msgstr "Il nome non può essere vuoto"
 msgid "Name is too long"
 msgstr "Il nome è troppo lungo"
 
+#: crates/vento/ui/markup.slint:338
+msgid "Neon"
+msgstr "Neon"
+
 #: crates/vento/ui/whats_new.slint:320
 msgid "New"
 msgstr "Nuovo"
@@ -1265,7 +1313,7 @@ msgstr "Nuova estensione"
 msgid "New time"
 msgstr "Nuovo orario"
 
-#: crates/vento/src/main.rs:1179
+#: crates/vento/src/main.rs:1233
 msgid "New: try the Virtual island in Settings › Island"
 msgstr "Novità: prova l’isola virtuale in Impostazioni › Isola"
 
@@ -1417,7 +1465,7 @@ msgstr "Apri screenshot"
 msgid "Open settings file"
 msgstr "Apri file impostazioni"
 
-#: crates/vento/src/main.rs:284
+#: crates/vento/src/main.rs:295
 msgid "Open the Pocket"
 msgstr "Apri la Tasca"
 
@@ -1429,7 +1477,7 @@ msgstr "Apri la scheda Screenshot nell'isola per vedere gli screenshot recenti."
 msgid "Open the Welcome setup"
 msgstr "Apri la configurazione iniziale"
 
-#: crates/vento/src/main.rs:288
+#: crates/vento/src/main.rs:299
 msgid "Open the clipboard history"
 msgstr "Apri la cronologia appunti"
 
@@ -1492,6 +1540,14 @@ msgstr "Pausa"
 #: crates/vento/src/tray.rs:413
 msgid "Pause Vento"
 msgstr "Metti in pausa Vento"
+
+#: crates/vento/ui/markup.slint:334
+msgid "Pen"
+msgstr "Penna"
+
+#: crates/vento/ui/markup.slint:337
+msgid "Pencil"
+msgstr "Matita"
 
 #: crates/vento/ui/settings_pages.slint:779
 msgid "Petals"
@@ -1627,6 +1683,14 @@ msgstr "Pronto per il riavvio"
 msgid "Recent"
 msgstr "Recenti"
 
+#: crates/vento/ui/markup.slint:98
+msgid "Recent colours"
+msgstr "Colori recenti"
+
+#: crates/vento/ui/markup.slint:581
+msgid "Redo"
+msgstr "Ripeti"
+
 #: crates/vento/ui/settings_pages.slint:1518
 msgid "Remember what you copy"
 msgstr "Ricorda ciò che copi"
@@ -1747,7 +1811,7 @@ msgstr "Regole"
 msgid "Same name as another item"
 msgstr "Stesso nome di un altro elemento"
 
-#: crates/vento/ui/pdf.slint:1359
+#: crates/vento/ui/markup.slint:769
 msgid "Save"
 msgstr "Salva"
 
@@ -1760,6 +1824,10 @@ msgid "Save image"
 msgid_plural "Save images"
 msgstr[0] "Salva immagine"
 msgstr[1] "Salva immagini"
+
+#: crates/vento/ui/markup.slint:856
+msgid "Save the marked-up image"
+msgstr "Salva l'immagine annotata"
 
 #: crates/vento/ui/pdf.slint:1339
 msgid "Save your changes as a new PDF?"
@@ -1929,7 +1997,7 @@ msgstr "Dimensione"
 msgid "Skip setup"
 msgstr "Salta configurazione"
 
-#: crates/vento/src/main.rs:472
+#: crates/vento/src/main.rs:483
 msgid "Sleep allowed again"
 msgstr "Sospensione di nuovo consentita"
 
@@ -2027,7 +2095,7 @@ msgstr "Archiviate su questo computer senza crittografia. Le copie che i gestori
 msgid "Sweep"
 msgstr "Passata"
 
-#: crates/vento/src/main.rs:1142
+#: crates/vento/src/main.rs:1196
 msgid "Switch Screen Recording on again for Copy from screen"
 msgstr "Riattiva Registrazione schermo per Copia dallo schermo"
 
@@ -2091,7 +2159,7 @@ msgstr "L'elenco e i numeri lo seguono"
 msgid "The new version didn't start."
 msgstr "La nuova versione non si è avviata."
 
-#: crates/vento/ui/pdf.slint:1348
+#: crates/vento/ui/markup.slint:915
 msgid "The original stays as it is."
 msgstr "L'originale resta invariato."
 
@@ -2123,11 +2191,15 @@ msgstr "La ruota contiene 12 azioni. Disattivane prima una."
 msgid "Theme"
 msgstr "Tema"
 
+#: crates/vento/src/markup/logic.rs:110
+msgid "This picture is too large to mark up"
+msgstr "Questa immagine è troppo grande da annotare"
+
 #: crates/vento/src/settings_window/mod.rs:1801
 msgid "This shortcut can't be used"
 msgstr "Questa scorciatoia non è utilizzabile"
 
-#: crates/vento/src/pocket/mod.rs:1290
+#: crates/vento/src/pocket/mod.rs:1301
 msgid "Those items are no longer there"
 msgstr "Quegli elementi non ci sono più"
 
@@ -2147,7 +2219,7 @@ msgstr "In immagini"
 msgid "To read text on your screen, Vento needs Screen Recording. It only looks at the area you select."
 msgstr "Per leggere il testo sullo schermo, Vento ha bisogno di Registrazione schermo. Guarda solo l'area che selezioni."
 
-#: crates/vento-core/src/screenshots.rs:225
+#: crates/vento-core/src/screenshots.rs:274
 msgid "Today"
 msgstr "Oggi"
 
@@ -2255,7 +2327,7 @@ msgstr "Fino a 7 cartelle"
 msgid "Update"
 msgstr "Aggiorna"
 
-#: crates/vento/src/main.rs:698
+#: crates/vento/src/main.rs:709
 msgid "Update ready"
 msgstr "Aggiornamento pronto"
 
@@ -2347,7 +2419,7 @@ msgstr "Vento torna tra un secondo"
 msgid "Vento works through its GNOME Shell extension, and extensions are turned off. Turn them on in the Extensions app."
 msgstr "Vento funziona tramite la sua estensione di GNOME Shell, e le estensioni sono disattivate. Attivale nell'app Estensioni."
 
-#: crates/vento/src/main.rs:653
+#: crates/vento/src/main.rs:664
 msgid "Vento {version} is out"
 msgstr "Vento {version} è uscito"
 
@@ -2455,7 +2527,7 @@ msgstr "Scrittura…"
 msgid "Wrong password"
 msgstr "Password errata"
 
-#: crates/vento-core/src/screenshots.rs:226
+#: crates/vento-core/src/screenshots.rs:275
 msgid "Yesterday"
 msgstr "Ieri"
 
@@ -2547,7 +2619,7 @@ msgstr "impossibile rimuovere dalla cartella di sola lettura {dir}"
 msgid "cannot start"
 msgstr "impossibile avviare"
 
-#: crates/vento/src/pocket/mod.rs:2600
+#: crates/vento/src/pocket/mod.rs:2634
 msgid "cannot start copying: {reason}"
 msgstr "impossibile avviare la copia: {reason}"
 
@@ -2591,7 +2663,7 @@ msgstr "errore interno"
 msgid "interrupted"
 msgstr "interrotto"
 
-#: crates/vento-core/src/settings.rs:1335
+#: crates/vento-core/src/settings.rs:1330
 msgid "invalid shortcut \"{spec}\""
 msgstr "scorciatoia non valida \"{spec}\""
 
@@ -2821,7 +2893,7 @@ msgstr[1] "{name} + altri {n}"
 msgid "{name} is locked"
 msgstr "{name} è bloccato"
 
-#: crates/vento/src/main.rs:1224
+#: crates/vento/src/main.rs:1278
 msgid "{name} shortcut unavailable: {reason}"
 msgstr "Scorciatoia {name} non disponibile: {reason}"
 
@@ -2844,6 +2916,12 @@ msgid "{n} byte"
 msgid_plural "{n} bytes"
 msgstr[0] "{n} byte"
 msgstr[1] "{n} byte"
+
+#: crates/vento/src/markup/logic.rs:336
+msgid "{n} edit"
+msgid_plural "{n} edits"
+msgstr[0] "{n} modifica"
+msgstr[1] "{n} modifiche"
 
 #: crates/vento/src/exec.rs:58
 msgid "{n} failed"
@@ -3038,6 +3116,66 @@ msgctxt "Case example"
 msgid "my_trip_photo"
 msgstr "foto_del_viaggio"
 
+#: crates/vento/ui/markup.slint:531
+msgctxt "Line width"
+msgid "Medium"
+msgstr "Medio"
+
+#: crates/vento/ui/markup.slint:542
+msgctxt "Line width"
+msgid "Thick"
+msgstr "Spesso"
+
+#: crates/vento/ui/markup.slint:520
+msgctxt "Line width"
+msgid "Thin"
+msgstr "Sottile"
+
+#: crates/vento/ui/markup.slint:415
+msgctxt "Markup tool"
+msgid "Arrow"
+msgstr "Freccia"
+
+#: crates/vento/ui/markup.slint:469
+msgctxt "Markup tool"
+msgid "Blur"
+msgstr "Sfoca"
+
+#: crates/vento/ui/markup.slint:424
+msgctxt "Markup tool"
+msgid "Box"
+msgstr "Riquadro"
+
+#: crates/vento/ui/markup.slint:433
+msgctxt "Markup tool"
+msgid "Circle"
+msgstr "Cerchio"
+
+#: crates/vento/ui/markup.slint:392
+msgctxt "Markup tool"
+msgid "Crop"
+msgstr "Ritaglia"
+
+#: crates/vento/ui/markup.slint:442
+msgctxt "Markup tool"
+msgid "Line"
+msgstr "Linea"
+
+#: crates/vento/ui/markup.slint:383
+msgctxt "Markup tool"
+msgid "Select"
+msgstr "Seleziona"
+
+#: crates/vento/ui/markup.slint:451
+msgctxt "Markup tool"
+msgid "Step"
+msgstr "Passo"
+
+#: crates/vento/ui/markup.slint:460
+msgctxt "Markup tool"
+msgid "Text"
+msgstr "Testo"
+
 #: crates/vento/ui/pdf.slint:703
 msgctxt "PDF pages"
 msgid "Extract"
@@ -3133,7 +3271,7 @@ msgctxt "page"
 msgid "Move"
 msgstr "Sposta"
 
-#: crates/vento-core/src/screenshots.rs:249
+#: crates/vento-core/src/screenshots.rs:298
 msgctxt "shot"
 msgid "{day} {time}"
 msgstr "{day} {time}"

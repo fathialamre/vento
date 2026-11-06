@@ -21,6 +21,8 @@ mod info;
 #[cfg(any(target_os = "macos", target_os = "linux", windows))]
 mod lazy_window;
 #[cfg(any(target_os = "macos", target_os = "linux", windows))]
+mod markup;
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
 mod notice;
 #[cfg(any(target_os = "macos", target_os = "linux", windows))]
 mod panel;
@@ -183,11 +185,19 @@ fn main() -> Result<(), slint::PlatformError> {
         executor.clone(),
         hub.clone(),
     );
+    let markup = markup::MarkupController::new(
+        platform.clone(),
+        toaster.clone(),
+        executor.clone(),
+        hub.clone(),
+        pocket.clone(),
+    );
     let drop_executor = executor.clone();
     let drop_pocket = pocket.clone();
     let drop_info = info.clone();
     let drop_pdf = pdf.clone();
     let drop_rename = rename.clone();
+    let drop_markup = markup.clone();
     // The Welcome window, once it exists: a drop of its sample file while it
     // is open is practice, and goes no further.
     let welcome_slot: Rc<RefCell<Weak<welcome_window::WelcomeController>>> =
@@ -211,6 +221,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     ActionId::Info => drop_info.open(drop.paths, drop.at),
                     ActionId::Pdf => drop_pdf.open(drop.paths, drop.at),
                     ActionId::Rename => drop_rename.open(drop.paths, drop.at),
+                    ActionId::Markup => drop_markup.open(drop.paths, drop.at),
                     _ => drop_executor.run(drop),
                 },
             );
@@ -768,6 +779,7 @@ fn main() -> Result<(), slint::PlatformError> {
         }));
     }
     {
+        let markup = Rc::downgrade(&markup);
         let rename = Rc::downgrade(&rename);
         let (panel, info) = (Rc::downgrade(&panel), Rc::downgrade(&info));
         let (pdf, welcome) = (Rc::downgrade(&pdf), Rc::downgrade(&welcome));
@@ -779,11 +791,13 @@ fn main() -> Result<(), slint::PlatformError> {
                 || rename.upgrade().is_some_and(|r| r.is_open())
                 || welcome.upgrade().is_some_and(|w| w.is_open())
                 || whats_new.upgrade().is_some_and(|w| w.is_open())
+                || markup.upgrade().is_some_and(|m| m.has_windows())
         }));
     }
     // The Welcome window, closing, leaves the focus with any other vento
     // window open, the Settings window its Open Settings opens included.
     {
+        let markup = Rc::downgrade(&markup);
         let rename = Rc::downgrade(&rename);
         let (panel, info) = (Rc::downgrade(&panel), Rc::downgrade(&info));
         let (pdf, settings) = (Rc::downgrade(&pdf), Rc::downgrade(&settings));
@@ -795,10 +809,12 @@ fn main() -> Result<(), slint::PlatformError> {
                 || rename.upgrade().is_some_and(|r| r.is_open())
                 || settings.upgrade().is_some_and(|s| s.is_open())
                 || whats_new.upgrade().is_some_and(|w| w.is_open())
+                || markup.upgrade().is_some_and(|m| m.has_windows())
         }));
     }
     // So does the What's new window.
     {
+        let markup = Rc::downgrade(&markup);
         let rename = Rc::downgrade(&rename);
         let (panel, info) = (Rc::downgrade(&panel), Rc::downgrade(&info));
         let (pdf, settings) = (Rc::downgrade(&pdf), Rc::downgrade(&settings));
@@ -810,11 +826,13 @@ fn main() -> Result<(), slint::PlatformError> {
                 || rename.upgrade().is_some_and(|r| r.is_open())
                 || settings.upgrade().is_some_and(|s| s.is_open())
                 || welcome.upgrade().is_some_and(|w| w.is_open())
+                || markup.upgrade().is_some_and(|m| m.has_windows())
         }));
     }
     // The last PDF window to close leaves the focus with another vento
     // window that is open.
     {
+        let markup = Rc::downgrade(&markup);
         let rename = Rc::downgrade(&rename);
         let (panel, info) = (Rc::downgrade(&panel), Rc::downgrade(&info));
         let (settings, welcome) = (Rc::downgrade(&settings), Rc::downgrade(&welcome));
@@ -826,10 +844,12 @@ fn main() -> Result<(), slint::PlatformError> {
                 || settings.upgrade().is_some_and(|s| s.is_open())
                 || welcome.upgrade().is_some_and(|w| w.is_open())
                 || whats_new.upgrade().is_some_and(|w| w.is_open())
+                || markup.upgrade().is_some_and(|m| m.has_windows())
         }));
     }
     // So does the Rename window.
     {
+        let markup = Rc::downgrade(&markup);
         let (panel, info) = (Rc::downgrade(&panel), Rc::downgrade(&info));
         let (pdf, settings) = (Rc::downgrade(&pdf), Rc::downgrade(&settings));
         let (welcome, whats_new) = (Rc::downgrade(&welcome), Rc::downgrade(&whats_new));
@@ -837,6 +857,23 @@ fn main() -> Result<(), slint::PlatformError> {
             panel.upgrade().is_some_and(|p| p.is_open())
                 || info.upgrade().is_some_and(|i| i.is_open())
                 || pdf.upgrade().is_some_and(|p| p.has_windows())
+                || settings.upgrade().is_some_and(|s| s.is_open())
+                || welcome.upgrade().is_some_and(|w| w.is_open())
+                || whats_new.upgrade().is_some_and(|w| w.is_open())
+                || markup.upgrade().is_some_and(|m| m.has_windows())
+        }));
+    }
+    // So does the last Markup window.
+    {
+        let rename = Rc::downgrade(&rename);
+        let (panel, info) = (Rc::downgrade(&panel), Rc::downgrade(&info));
+        let (pdf, settings) = (Rc::downgrade(&pdf), Rc::downgrade(&settings));
+        let (welcome, whats_new) = (Rc::downgrade(&welcome), Rc::downgrade(&whats_new));
+        markup.set_other_window_open(Box::new(move || {
+            panel.upgrade().is_some_and(|p| p.is_open())
+                || info.upgrade().is_some_and(|i| i.is_open())
+                || pdf.upgrade().is_some_and(|p| p.has_windows())
+                || rename.upgrade().is_some_and(|r| r.is_open())
                 || settings.upgrade().is_some_and(|s| s.is_open())
                 || welcome.upgrade().is_some_and(|w| w.is_open())
                 || whats_new.upgrade().is_some_and(|w| w.is_open())
@@ -859,6 +896,23 @@ fn main() -> Result<(), slint::PlatformError> {
         }));
     }
 
+    // Debug builds: `VENTO_MARKUP_OPEN=<path>` opens a Markup window on
+    // that picture once the event loop runs, to try the window without a
+    // drag onto the wheel.
+    #[cfg(debug_assertions)]
+    if let Some(path) = std::env::var_os("VENTO_MARKUP_OPEN") {
+        let at = platform.screens().first().map_or(
+            vento_core::geometry::Point { x: 0.0, y: 0.0 },
+            |s| vento_core::geometry::Point {
+                x: s.x + s.w / 2.0,
+                y: s.y + s.h / 2.0,
+            },
+        );
+        let markup = markup.clone();
+        slint::Timer::single_shot(Duration::ZERO, move || {
+            markup.open_one(std::path::PathBuf::from(path), at);
+        });
+    }
     pocket.start();
     // A setup not finished (a fresh install, or Vento quit during it) opens
     // once the event loop runs.

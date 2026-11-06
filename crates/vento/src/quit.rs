@@ -1,23 +1,40 @@
 //! Quitting vento from the tray menu, the Quick panel or the app menu (⌘Q
 //! in a vento window, through `Platform::on_quit_request`): with PDF windows
-//! that have unsaved page-list edits open, each asks its question first and
-//! a Cancel keeps vento running.
+//! that have unsaved page-list edits or Markup windows with edits open, each
+//! asks its question first and a Cancel (Keep editing) keeps vento running.
 
 use std::rc::Rc;
 
 use log::warn;
 
 use crate::exec::Executor;
+use crate::markup;
 use crate::pdf::PdfController;
 
-/// Quits vento, after asking about every PDF window with unsaved edits.
+/// How many PDF and Markup windows have edits not saved.
+fn edited_windows(pdf: &PdfController) -> usize {
+    pdf.edited_windows() + markup::running().map_or(0, |m| m.edited_windows())
+}
+
+/// Closes every PDF window, then every Markup window, each asking about
+/// its edits; `on_done` hears `true` once all have closed, `false` at the
+/// first that stays open.
+fn close_all(pdf: &PdfController, on_done: Box<dyn FnOnce(bool)>) {
+    pdf.close_all(Box::new(move |closed| match markup::running() {
+        Some(markup) if closed => markup.close_all(on_done),
+        _ => on_done(closed),
+    }));
+}
+
+/// Quits vento, after asking about every PDF and Markup window with
+/// unsaved edits.
 /// Without any it quits at once. A job still running would leave its partial
 /// output behind, so the executor is shut down first.
 pub fn quit(exec: &Rc<Executor>, pdf: &Rc<PdfController>) {
     let (exec, asked) = (exec.clone(), pdf.clone());
     quit_with(
-        pdf.edited_windows(),
-        move |on_done| asked.close_all(on_done),
+        edited_windows(pdf),
+        move |on_done| close_all(&asked, on_done),
         move || {
             exec.shutdown();
             if let Err(e) = slint::quit_event_loop() {
@@ -62,8 +79,8 @@ pub fn quit_for_update(
 ) {
     let (exec, asked) = (exec.clone(), pdf.clone());
     quit_for_update_with(
-        pdf.edited_windows(),
-        move |on_done| asked.close_all(on_done),
+        edited_windows(pdf),
+        move |on_done| close_all(&asked, on_done),
         swap,
         move || {
             exec.shutdown();
