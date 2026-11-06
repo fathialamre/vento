@@ -6,12 +6,13 @@
 // Rust draws the picture with its shapes into `picture` and handles every
 // press, drag and key; this file draws the picture, the shape being drawn
 // (until the button goes up), the selection's handles, the crop rectangle,
-// the text being typed, the brushes menu and the question on closing with
-// edits. The toolbar and footer mirror in a
+// the text being typed, the brushes menu, the colour popover (in
+// markup_colour.slint) and the question on closing with edits. The toolbar and footer mirror in a
 // right-to-left language; the picture never does.
 
 import { LineText, Theme } from "theme.slint";
 import { Card, IconTool, PlainButton, PopoverHead, PrimaryButton, ToolGap } from "window_parts.slint";
+import { ColourPopover } from "markup_colour.slint";
 
 // A rectangle over the picture, in points from the picture area's
 // top-left: the selection's outline or the crop. Hidden unless `visible`.
@@ -273,6 +274,19 @@ export component MarkupWindow inherits Window {
     in property <bool> bg-panel;
     // The popover open: 0 none, 1 brushes, 2 colours, 3 save.
     in-out property <int> popup;
+    // The colour popover: the wheel's picture and the knob's place on it
+    // (a share of the radius, -1 to 1), the colour being picked, its hex
+    // code and the Brightness and Opacity sliders in percent. The
+    // eyedropper is out: the next click on the picture takes its colour
+    // (and it ends when the popover closes).
+    in property <image> wheel-image;
+    in property <float> knob-x;
+    in property <float> knob-y;
+    in property <color> pick-color;
+    in property <string> hex-text;
+    in property <float> bright-pct;
+    in property <float> opacity-pct: 100;
+    in-out property <bool> eyedropper;
     // The selected shape's outline and handles, in the handles' colour.
     in property <MarkupBox> selection;
     in property <[MarkupHandle]> handles;
@@ -321,6 +335,15 @@ export component MarkupWindow inherits Window {
     callback pick-width(int);
     callback pick-recent(int);
     callback colour-clicked();
+    callback wheel-picked(float, float);
+    callback wheel-released();
+    callback bright-changed(float);
+    callback bright-released();
+    callback opacity-changed(float);
+    callback opacity-released();
+    callback hex-edited(string);
+    callback hex-accepted(string);
+    callback eyedropper-clicked();
     callback background-clicked();
     callback undo();
     callback redo();
@@ -354,6 +377,15 @@ export component MarkupWindow inherits Window {
 
     changed editing => {
         if (!self.editing) {
+            keys.focus();
+        }
+    }
+
+    // The eyedropper lasts as long as its popover; the keyboard goes back
+    // to the window from the hex field.
+    changed popup => {
+        if (self.popup != 2) {
+            self.eyedropper = false;
             keys.focus();
         }
     }
@@ -486,7 +518,7 @@ export component MarkupWindow inherits Window {
                         layout-order: Theme.rtl ? 9 : 11;
                     }
 
-                    ColourTool {
+                    colour-button := ColourTool {
                         layout-order: Theme.rtl ? 8 : 12;
                         tint: root.current-color;
                         on: root.popup == 2;
@@ -616,7 +648,7 @@ export component MarkupWindow inherits Window {
                 changed height => { root.area-changed(); }
 
                 canvas := TouchArea {
-                    mouse-cursor: root.tool == 0 ? MouseCursor.default : root.tool == 8 ? MouseCursor.text : MouseCursor.crosshair;
+                    mouse-cursor: root.eyedropper ? MouseCursor.crosshair : root.tool == 0 ? MouseCursor.default : root.tool == 8 ? MouseCursor.text : MouseCursor.crosshair;
                     enabled: !root.locked;
                     pointer-event(event) => {
                         root.shift-held = event.modifiers.shift;
@@ -807,8 +839,9 @@ export component MarkupWindow inherits Window {
             }
         }
 
-        // A click outside an open popover dismisses it.
-        if root.popup != 0: TouchArea {
+        // A click outside an open popover dismisses it, except while the
+        // eyedropper waits for a click on the picture.
+        if root.popup != 0 && !root.eyedropper: TouchArea {
             clicked => { root.popup-dismissed(); }
         }
 
@@ -869,6 +902,34 @@ export component MarkupWindow inherits Window {
                     chosen => { root.pick-brush(4); }
                 }
             }
+        }
+
+        // The colour popover, under the Colour button.
+        if root.popup == 2: ColourPopover {
+            width: 244px;
+            x: max(8px, min(root.width - self.width - 8px,
+                Theme.rtl ? colour-button.absolute-position.x + colour-button.width - self.width
+                    : colour-button.absolute-position.x));
+            y: 62px;
+            arrow-x: max(16px, min(self.width - 16px,
+                colour-button.absolute-position.x + colour-button.width / 2 - self.x));
+            wheel-image: root.wheel-image;
+            knob-x: root.knob-x;
+            knob-y: root.knob-y;
+            pick-color: root.pick-color;
+            hex-text: root.hex-text;
+            bright-pct: root.bright-pct;
+            opacity-pct: root.opacity-pct;
+            eyedropper: root.eyedropper;
+            wheel-picked(fx, fy) => { root.wheel-picked(fx, fy); }
+            wheel-released => { root.wheel-released(); }
+            bright-changed(v) => { root.bright-changed(v); }
+            bright-released => { root.bright-released(); }
+            opacity-changed(v) => { root.opacity-changed(v); }
+            opacity-released => { root.opacity-released(); }
+            hex-edited(t) => { root.hex-edited(t); }
+            hex-accepted(t) => { root.hex-accepted(t); }
+            eyedropper-clicked => { root.eyedropper-clicked(); }
         }
 
         // The Save menu, over the footer's Save ▴ (its choices come with

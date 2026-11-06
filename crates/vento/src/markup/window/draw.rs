@@ -26,6 +26,11 @@ impl MarkupView {
         let Some(at) = self.picture_point(p) else {
             return;
         };
+        // The eyedropper takes the press: it starts no shape.
+        if self.window.get_eyedropper() {
+            self.eyedrop(at);
+            return;
+        }
         // A click outside the text being typed ends it, and nothing else.
         if self.editing.get().is_some() {
             self.commit_text();

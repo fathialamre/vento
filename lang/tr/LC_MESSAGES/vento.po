@@ -213,7 +213,7 @@ msgstr "Geri"
 msgid "Back to kinds"
 msgstr "Türlere dön"
 
-#: crates/vento/ui/markup.slint:558
+#: crates/vento/ui/markup.slint:605
 msgid "Background"
 msgstr "Arka plan"
 
@@ -225,11 +225,15 @@ msgstr "Addan önce"
 msgid "Biggest inside"
 msgstr "İçindeki en büyük"
 
+#: crates/vento/ui/markup_colour.slint:272
+msgid "Brightness"
+msgstr "Parlaklık"
+
 #: crates/vento/src/whats_new_window/mod.rs:486
 msgid "Bring back anything you copied earlier"
 msgstr "Daha önce kopyaladığınız her şeyi geri getirin"
 
-#: crates/vento/ui/markup.slint:406
+#: crates/vento/ui/markup.slint:448
 msgid "Brushes"
 msgstr "Fırçalar"
 
@@ -401,9 +405,13 @@ msgstr "Pano kısayolu"
 msgid "Close preview"
 msgstr "Önizlemeyi kapat"
 
-#: crates/vento/ui/markup.slint:43
+#: crates/vento/ui/markup.slint:45
 msgid "Colour"
 msgstr "Renk"
+
+#: crates/vento/ui/markup_colour.slint:147
+msgid "Colour wheel"
+msgstr "Renk çemberi"
 
 #: crates/vento/ui/settings_pages.slint:1632
 msgid "Colours of the Quick panel and this window"
@@ -713,11 +721,11 @@ msgstr "Basamak"
 msgid "Dims the screen so you can pick the text to copy"
 msgstr "Kopyalanacak metni seçebilmeniz için ekranı karartır"
 
-#: crates/vento/ui/markup.slint:932
+#: crates/vento/ui/markup.slint:1025
 msgid "Discard"
 msgstr "Vazgeç"
 
-#: crates/vento/ui/markup.slint:906
+#: crates/vento/ui/markup.slint:999
 msgid "Discard edits?"
 msgstr "Düzenlemeler atılsın mı?"
 
@@ -933,11 +941,15 @@ msgstr "Cam"
 msgid "Halo"
 msgstr "Hale"
 
+#: crates/vento/ui/markup_colour.slint:235
+msgid "Hex"
+msgstr "Hex"
+
 #: crates/vento/ui/pdf.slint:627
 msgid "Hide files"
 msgstr "Dosyaları gizle"
 
-#: crates/vento/ui/markup.slint:336
+#: crates/vento/ui/markup.slint:369
 msgid "Highlighter"
 msgstr "Fosforlu kalem"
 
@@ -957,7 +969,7 @@ msgstr "Seçenek halkası açmak için Taşı, Şuraya kopyala ya da Dönüştü
 msgid "Honeycomb"
 msgstr "Petek"
 
-#: crates/vento/ui/controls.slint:1066
+#: crates/vento/ui/controls.slint:1082
 msgid "Hour"
 msgstr "Saat"
 
@@ -1057,7 +1069,7 @@ msgstr "Vento'yu güncel tutun"
 msgid "Keep a copy"
 msgstr "Kopyasını sakla"
 
-#: crates/vento/ui/markup.slint:926
+#: crates/vento/ui/markup.slint:1019
 msgid "Keep editing"
 msgstr "Düzenlemeye devam et"
 
@@ -1137,7 +1149,7 @@ msgstr "Açık"
 msgid "Light, dark, or as your system is set"
 msgstr "Açık, koyu ya da sistem ayarınıza göre"
 
-#: crates/vento/ui/markup.slint:513
+#: crates/vento/ui/markup.slint:557
 msgid "Line width"
 msgstr "Çizgi kalınlığı"
 
@@ -1173,7 +1185,7 @@ msgstr "MB"
 msgid "Mail"
 msgstr "Mail"
 
-#: crates/vento/ui/markup.slint:335
+#: crates/vento/ui/markup.slint:368
 msgid "Marker"
 msgstr "Keçeli kalem"
 
@@ -1181,15 +1193,15 @@ msgstr "Keçeli kalem"
 msgid "Markup"
 msgstr "İşaretle"
 
-#: crates/vento/src/markup/logic.rs:112
+#: crates/vento/src/markup/logic.rs:121
 msgid "Markup can't open this picture"
 msgstr "İşaretle bu görüntüyü açamıyor"
 
-#: crates/vento/src/markup/logic.rs:103
+#: crates/vento/src/markup/logic.rs:104
 msgid "Markup opens one picture at a time"
 msgstr "İşaretle bir seferde tek görüntü açar"
 
-#: crates/vento/src/markup/logic.rs:341
+#: crates/vento/src/markup/logic.rs:430
 msgid "Markup — {name}"
 msgstr "İşaretle — {name}"
 
@@ -1201,7 +1213,7 @@ msgstr "Büyük/küçük harf eşleştir"
 msgid "Messages"
 msgstr "Mesajlar"
 
-#: crates/vento/ui/controls.slint:1082
+#: crates/vento/ui/controls.slint:1098
 msgid "Minute"
 msgstr "Dakika"
 
@@ -1297,7 +1309,7 @@ msgstr "Ad boş olamaz"
 msgid "Name is too long"
 msgstr "Ad çok uzun"
 
-#: crates/vento/ui/markup.slint:338
+#: crates/vento/ui/markup.slint:371
 msgid "Neon"
 msgstr "Neon"
 
@@ -1429,6 +1441,10 @@ msgstr "Yalnızca ad değişir: dosya dönüştürülmez."
 msgid "Only while the Pocket holds items"
 msgstr "Yalnızca Cep'te öğe varken"
 
+#: crates/vento/ui/markup_colour.slint:279
+msgid "Opacity"
+msgstr "Opaklık"
+
 #: crates/vento/src/notice.rs:49
 msgid "Open"
 msgstr "Aç"
@@ -1541,17 +1557,25 @@ msgstr "Duraklat"
 msgid "Pause Vento"
 msgstr "Vento'yu duraklat"
 
-#: crates/vento/ui/markup.slint:334
+#: crates/vento/ui/markup.slint:367
 msgid "Pen"
 msgstr "Kalem"
 
-#: crates/vento/ui/markup.slint:337
+#: crates/vento/ui/markup.slint:370
 msgid "Pencil"
 msgstr "Kurşun kalem"
 
 #: crates/vento/ui/settings_pages.slint:779
 msgid "Petals"
 msgstr "Taç yaprak"
+
+#: crates/vento/ui/markup_colour.slint:250
+msgid "Pick a colour from the picture"
+msgstr "Resimden renk seç"
+
+#: crates/vento/ui/markup_colour.slint:148
+msgid "Pick a colour on the wheel"
+msgstr "Çemberden bir renk seç"
 
 #: crates/vento/ui/rename.slint:699
 msgid "Pick a tool to start"
@@ -1617,7 +1641,7 @@ msgstr "Cep temizlendi"
 msgid "Pocket shortcut"
 msgstr "Cep kısayolu"
 
-#: crates/vento/ui/controls.slint:808
+#: crates/vento/ui/controls.slint:824
 msgid "Press a shortcut…"
 msgstr "Bir kısayola basın…"
 
@@ -1683,11 +1707,11 @@ msgstr "Yeniden başlatmaya hazır"
 msgid "Recent"
 msgstr "Son"
 
-#: crates/vento/ui/markup.slint:98
+#: crates/vento/ui/markup.slint:100
 msgid "Recent colours"
 msgstr "Son renkler"
 
-#: crates/vento/ui/markup.slint:581
+#: crates/vento/ui/markup.slint:628
 msgid "Redo"
 msgstr "Yinele"
 
@@ -1811,7 +1835,7 @@ msgstr "Kurallar"
 msgid "Same name as another item"
 msgstr "Başka bir öğeyle aynı ad"
 
-#: crates/vento/ui/markup.slint:769
+#: crates/vento/ui/markup.slint:833
 msgid "Save"
 msgstr "Kaydet"
 
@@ -1825,7 +1849,7 @@ msgid_plural "Save images"
 msgstr[0] "Görüntüyü kaydet"
 msgstr[1] "Görüntüleri kaydet"
 
-#: crates/vento/ui/markup.slint:856
+#: crates/vento/ui/markup.slint:949
 msgid "Save the marked-up image"
 msgstr "İşaretlenmiş görüntüyü kaydet"
 
@@ -2051,7 +2075,7 @@ msgstr "Böl: {name}"
 msgid "Split…"
 msgstr "Böl…"
 
-#: crates/vento/ui/controls.slint:1094
+#: crates/vento/ui/controls.slint:1110
 msgid "Start"
 msgstr "Başlat"
 
@@ -2063,7 +2087,7 @@ msgstr "Uyanık Tut'u başlat"
 msgid "Start dragging a file, then press {} while still dragging."
 msgstr "Bir dosyayı sürüklemeye başlayın, sonra hâlâ sürüklerken {} tuşlarına basın."
 
-#: crates/vento/ui/controls.slint:1055
+#: crates/vento/ui/controls.slint:1071
 msgid "Stay awake until"
 msgstr "Şu saate dek uyanık kal"
 
@@ -2071,7 +2095,7 @@ msgstr "Şu saate dek uyanık kal"
 msgid "Still on {running}. {reason}"
 msgstr "Hâlâ {running} sürümü kullanılıyor. {reason}"
 
-#: crates/vento/ui/controls.slint:1025
+#: crates/vento/ui/controls.slint:1041
 msgid "Stop"
 msgstr "Durdur"
 
@@ -2159,7 +2183,7 @@ msgstr "Liste ve numaralar bu sırayı izler"
 msgid "The new version didn't start."
 msgstr "Yeni sürüm başlamadı."
 
-#: crates/vento/ui/markup.slint:915
+#: crates/vento/ui/markup.slint:1008
 msgid "The original stays as it is."
 msgstr "Orijinal olduğu gibi kalır."
 
@@ -2191,7 +2215,7 @@ msgstr "Çark 12 eylem alır. Önce birini kapatın."
 msgid "Theme"
 msgstr "Tema"
 
-#: crates/vento/src/markup/logic.rs:110
+#: crates/vento/src/markup/logic.rs:119
 msgid "This picture is too large to mark up"
 msgstr "Bu görüntü işaretlemek için çok büyük"
 
@@ -2311,7 +2335,7 @@ msgstr "Sabitlemeyi kaldır: {}"
 msgid "Until stopped"
 msgstr "Durdurana dek"
 
-#: crates/vento/ui/controls.slint:1009
+#: crates/vento/ui/controls.slint:1025
 msgid "Until…"
 msgstr "Şu saate dek…"
 
@@ -2917,7 +2941,7 @@ msgid_plural "{n} bytes"
 msgstr[0] "{n} bayt"
 msgstr[1] "{n} bayt"
 
-#: crates/vento/src/markup/logic.rs:336
+#: crates/vento/src/markup/logic.rs:425
 msgid "{n} edit"
 msgid_plural "{n} edits"
 msgstr[0] "{n} düzenleme"
@@ -3116,62 +3140,62 @@ msgctxt "Case example"
 msgid "my_trip_photo"
 msgstr "gezi_fotoğrafım"
 
-#: crates/vento/ui/markup.slint:531
+#: crates/vento/ui/markup.slint:577
 msgctxt "Line width"
 msgid "Medium"
 msgstr "Orta"
 
-#: crates/vento/ui/markup.slint:542
+#: crates/vento/ui/markup.slint:589
 msgctxt "Line width"
 msgid "Thick"
 msgstr "Kalın"
 
-#: crates/vento/ui/markup.slint:520
+#: crates/vento/ui/markup.slint:565
 msgctxt "Line width"
 msgid "Thin"
 msgstr "İnce"
 
-#: crates/vento/ui/markup.slint:415
+#: crates/vento/ui/markup.slint:457
 msgctxt "Markup tool"
 msgid "Arrow"
 msgstr "Ok"
 
-#: crates/vento/ui/markup.slint:469
+#: crates/vento/ui/markup.slint:511
 msgctxt "Markup tool"
 msgid "Blur"
 msgstr "Bulanıklaştır"
 
-#: crates/vento/ui/markup.slint:424
+#: crates/vento/ui/markup.slint:466
 msgctxt "Markup tool"
 msgid "Box"
 msgstr "Kutu"
 
-#: crates/vento/ui/markup.slint:433
+#: crates/vento/ui/markup.slint:475
 msgctxt "Markup tool"
 msgid "Circle"
 msgstr "Daire"
 
-#: crates/vento/ui/markup.slint:392
+#: crates/vento/ui/markup.slint:434
 msgctxt "Markup tool"
 msgid "Crop"
 msgstr "Kırp"
 
-#: crates/vento/ui/markup.slint:442
+#: crates/vento/ui/markup.slint:484
 msgctxt "Markup tool"
 msgid "Line"
 msgstr "Çizgi"
 
-#: crates/vento/ui/markup.slint:383
+#: crates/vento/ui/markup.slint:425
 msgctxt "Markup tool"
 msgid "Select"
 msgstr "Seç"
 
-#: crates/vento/ui/markup.slint:451
+#: crates/vento/ui/markup.slint:493
 msgctxt "Markup tool"
 msgid "Step"
 msgstr "Adım"
 
-#: crates/vento/ui/markup.slint:460
+#: crates/vento/ui/markup.slint:502
 msgctxt "Markup tool"
 msgid "Text"
 msgstr "Metin"

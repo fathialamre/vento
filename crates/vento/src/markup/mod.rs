@@ -10,6 +10,7 @@
 //! event loop after its window has closed.
 
 mod logic;
+mod wheel_img;
 mod window;
 
 use std::cell::RefCell;

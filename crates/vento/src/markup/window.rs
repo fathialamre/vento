@@ -17,13 +17,13 @@
 //! the crop rectangle and the text being typed are drawn by Slint over the
 //! picture too.
 //!
-//! For the later tasks: the colour popover opens from
-//! `MarkupWindow::colour-clicked` (popup 2) and sets a colour through
-//! [`MarkupView::set_colour`]; the Background panel from
+//! The colour popover (popup 2, in `window/colour.rs`) sets a colour through
+//! [`MarkupView::set_colour`]. For the later tasks: the Background panel from
 //! `background-clicked` (`bg-panel`); the Save menu is popup 3, opened by
 //! [`MarkupView::open_save_menu`].
 
 mod close;
+mod colour;
 mod draw;
 
 use std::cell::{Cell, RefCell};
@@ -154,6 +154,8 @@ pub struct MarkupView {
     /// The colour, opacity and width new shapes get.
     style: Cell<Style>,
     recent: Cell<Recent>,
+    /// What the colour popover shows while a colour is being picked.
+    colour: colour::ColourState,
     selected: Cell<Option<u64>>,
     drag: RefCell<Drag>,
     /// The Crop tool's rectangle in picture pixels, while it is the tool.
@@ -211,6 +213,7 @@ impl MarkupView {
             brush: Cell::new(Brush::from_key(&prefs.brush).unwrap_or(Brush::Pen)),
             style: Cell::new(style),
             recent: Cell::new(recent),
+            colour: colour::ColourState::new(style.color),
             prefs: RefCell::new(prefs),
             selected: Cell::new(None),
             drag: RefCell::new(Drag::Idle),
@@ -283,6 +286,7 @@ impl MarkupView {
             .map(|&c| slint_color(c))
             .collect();
         w.set_recent(ModelRc::new(VecModel::from(recent)));
+        self.show_colour();
     }
 
     /// Writes the window's own text: on open, after an edit and after a
@@ -362,11 +366,7 @@ impl MarkupView {
                 });
             });
         }
-        {
-            let with = with.clone();
-            // The colour popover comes with the colour wheel.
-            window.on_colour_clicked(move || with(&|_| debug!("Markup: colour popover not yet")));
-        }
+        self.connect_colour();
         {
             let with = with.clone();
             // The Background panel comes with the backgrounds.
@@ -426,6 +426,9 @@ impl MarkupView {
                 && let Some(view) = this.upgrade()
             {
                 view.area_changed();
+                if view.wheel_drawn() {
+                    view.draw_wheel();
+                }
             }
             EventResult::Propagate
         });
@@ -958,11 +961,13 @@ impl MarkupView {
         false
     }
 
-    /// Escape: closes a popover, else ends the shape or text under way,
+    /// Escape: ends the eyedropper, else closes a popover, else ends the shape or text under way,
     /// else cancels the crop, else clears the selection, else asks to
     /// close.
     fn escape(&self) {
-        if self.window.get_popup() != 0 {
+        if self.window.get_eyedropper() {
+            self.window.set_eyedropper(false);
+        } else if self.window.get_popup() != 0 {
             self.window.set_popup(0);
         } else if self.editing.get().is_some() {
             self.commit_text();

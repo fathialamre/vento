@@ -672,7 +672,9 @@ export component Stepper inherits HorizontalLayout {
 // its end (the left and the right, the other way round in a right-to-left
 // language), in steps of `step`. It shows `value` as given and asks for
 // another one, a whole step, when clicked or dragged, or with the arrow
-// keys once clicked; whoever uses it decides.
+// keys once clicked; whoever uses it decides. `released` follows the end of
+// a click or drag, and every change made by a key or by assistive
+// technology, so a user can keep a value apart while it is dragged.
 export component Slider inherits Rectangle {
     in property <float> minimum;
     in property <float> maximum: 100;
@@ -680,6 +682,7 @@ export component Slider inherits Rectangle {
     in property <float> value;
     in property <string> label;
     callback changed(float);
+    callback released();
 
     property <length> knob: 14px;
     property <float> span: max(1, root.maximum - root.minimum);
@@ -710,11 +713,18 @@ export component Slider inherits Rectangle {
     accessible-value-minimum: self.minimum;
     accessible-value-maximum: self.maximum;
     accessible-value-step: self.step;
-    accessible-action-increment => { root.ask(root.value + root.step); }
-    accessible-action-decrement => { root.ask(root.value - root.step); }
+    accessible-action-increment => {
+        root.ask(root.value + root.step);
+        root.released();
+    }
+    accessible-action-decrement => {
+        root.ask(root.value - root.step);
+        root.released();
+    }
     accessible-action-set-value(v) => {
         if v.is-float() {
             root.ask(v.to-float());
+            root.released();
         }
     }
 
@@ -759,10 +769,12 @@ export component Slider inherits Rectangle {
         key-pressed(event) => {
             if event.text == Key.RightArrow {
                 root.ask(root.value + (Theme.rtl ? -root.step : root.step));
+                root.released();
                 return accept;
             }
             if event.text == Key.LeftArrow {
                 root.ask(root.value + (Theme.rtl ? root.step : -root.step));
+                root.released();
                 return accept;
             }
             return reject;
@@ -774,6 +786,10 @@ export component Slider inherits Rectangle {
             if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
                 scope.focus();
                 root.ask(root.value-at(self.mouse-x));
+            }
+            if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left)
+                || event.kind == PointerEventKind.cancel {
+                root.released();
             }
         }
         moved => {

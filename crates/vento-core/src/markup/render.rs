@@ -110,6 +110,12 @@ impl Renderer {
         }
     }
 
+    /// The original picture, as it was decoded: no crop, shape or mosaic in
+    /// it. The eyedropper reads its colours here.
+    pub fn picture(&self) -> &Picture {
+        &self.picture
+    }
+
     /// Picture pixels in one reference unit of the original picture.
     fn unit(&self) -> f32 {
         unit_px(self.picture.long_side())
