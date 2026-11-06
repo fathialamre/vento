@@ -26,6 +26,9 @@ jiff = { version = "0.2", default-features = false, features = ["std", "tz-syste
 unicode-normalization = "0.1"
 tiny-skia = "0.12"
 png = "0.18"
+harfrust = "0.12"
+skrifa = "0.44"
+unicode-bidi = "0.3.18"
 
 # Flushing saves without emptying the drive cache (see `durable`).
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]

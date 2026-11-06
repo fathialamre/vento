@@ -20,11 +20,13 @@ use tiny_skia::{
 use super::Picture;
 use super::background::{self, Background, Fill, Frame, MAX_FRAME_PIXELS, Shadow};
 use super::brush;
-use super::color::Rgba;
+use super::color::{Rgba, text_on};
 use super::doc::Document;
 use super::mosaic::{self, PixelRect};
 use super::shape::{Rect, STEP_RADIUS, Shape, ShapeKind};
-use super::text::TextFont;
+use super::text::{
+    LABEL_PAD_X, LABEL_PAD_Y, LABEL_RADIUS, LABEL_SIZE, STEP_NUMBER_SIZE, TextFont, TextLayout,
+};
 use super::units::unit_px;
 
 /// Corner radius of a Box outline, in reference units.
@@ -657,13 +659,29 @@ fn sk_rect(r: Rect) -> Option<SkRect> {
     SkRect::from_xywh(r.x, r.y, r.w, r.h)
 }
 
-/// How `shape` is drawn when one reference unit is `unit` picture pixels,
-/// or `None` when it draws nothing here: Blur shapes (drawn before every
-/// other shape), Text and Step shapes without a font, and shapes with no
-/// usable geometry.
-fn piece(shape: &Shape, font: Option<&TextFont>, unit: f32) -> Option<Piece> {
+/// The glyphs of `layout` at `size_px` as one path, the layout's top-left
+/// corner at `(x, y)`; `None` when no glyph has ink.
+fn glyph_path(font: &TextFont, layout: &TextLayout, size_px: f32, x: f32, y: f32) -> Option<Path> {
+    let mut pb = PathBuilder::new();
+    for g in &layout.glyphs {
+        let placed = font
+            .outline(g.id, size_px)
+            .and_then(|p| p.transform(Transform::from_translate(x + g.x, y + g.y)));
+        if let Some(p) = placed {
+            pb.push_path(&p);
+        }
+    }
+    pb.finish()
+}
+
+/// How `shape` of `doc` is drawn when one reference unit is `unit` picture
+/// pixels, or `None` when it draws nothing here: Blur shapes (drawn before
+/// every other shape), Text and Step shapes without a font, empty Text,
+/// and shapes with no usable geometry.
+fn piece(doc: &Document, shape: &Shape, font: Option<&TextFont>, unit: f32) -> Option<Piece> {
     let style = shape.style.clamped();
     let color = opaque(style.color);
+    let ink = opaque(text_on(style.color));
     let w = style.width_px(unit);
     if !(w > 0.0 && w.is_finite()) {
         return None;
@@ -727,9 +745,9 @@ fn piece(shape: &Shape, font: Option<&TextFont>, unit: f32) -> Option<Piece> {
             color,
         )],
         ShapeKind::Step { at } => {
-            font?;
+            let font = font?;
             // A white disc under a smaller one in the colour leaves the ring.
-            vec![
+            let mut ops = vec![
                 Op::Fill(
                     PathBuilder::from_circle(at.0, at.1, STEP_RADIUS * unit)?,
                     Color::WHITE,
@@ -738,9 +756,44 @@ fn piece(shape: &Shape, font: Option<&TextFont>, unit: f32) -> Option<Piece> {
                     PathBuilder::from_circle(at.0, at.1, (STEP_RADIUS - STEP_RING) * unit)?,
                     color,
                 ),
-            ]
+            ];
+            // The number's ink centred on the badge.
+            let size = STEP_NUMBER_SIZE * unit;
+            let number = doc
+                .step_number(shape.id)
+                .map(|n| font.layout(&n.to_string(), size))
+                .and_then(|l| glyph_path(font, &l, size, 0.0, 0.0))
+                .and_then(|p| {
+                    let b = p.bounds();
+                    let (cx, cy) = ((b.left() + b.right()) / 2.0, (b.top() + b.bottom()) / 2.0);
+                    p.transform(Transform::from_translate(at.0 - cx, at.1 - cy))
+                });
+            if let Some(number) = number {
+                ops.push(Op::Fill(number, ink));
+            }
+            ops
         }
-        ShapeKind::Text { .. } | ShapeKind::Blur { .. } => return None,
+        ShapeKind::Text { at, text } => {
+            let font = font?;
+            if text.is_empty() {
+                return None;
+            }
+            let size = LABEL_SIZE * unit;
+            let layout = font.layout(text, size);
+            let (pad_x, pad_y) = (LABEL_PAD_X * unit, LABEL_PAD_Y * unit);
+            let label = SkRect::from_xywh(
+                at.0,
+                at.1,
+                layout.width + 2.0 * pad_x,
+                layout.height + 2.0 * pad_y,
+            )?;
+            let mut ops = vec![Op::Fill(round_rect(label, LABEL_RADIUS * unit)?, color)];
+            if let Some(glyphs) = glyph_path(font, &layout, size, at.0 + pad_x, at.1 + pad_y) {
+                ops.push(Op::Fill(glyphs, ink));
+            }
+            ops
+        }
+        ShapeKind::Blur { .. } => return None,
     };
     Some(Piece {
         ops,
@@ -755,7 +808,7 @@ fn piece(shape: &Shape, font: Option<&TextFont>, unit: f32) -> Option<Piece> {
 fn pieces(doc: &Document, font: Option<&TextFont>, unit: f32) -> Vec<Piece> {
     doc.shapes()
         .iter()
-        .filter_map(|shape| piece(shape, font, unit))
+        .filter_map(|shape| piece(doc, shape, font, unit))
         .collect()
 }
 
@@ -1149,6 +1202,7 @@ fn box_radii(sigma: f32) -> [usize; 3] {
 mod tests {
     use super::super::background::Preset;
     use super::super::shape::{Brush, Style};
+    use super::super::text::test_font;
     use super::*;
 
     /// A picture whose pixel at (x, y) is `f(x, y)`.
@@ -1666,20 +1720,113 @@ mod tests {
 
     #[test]
     fn steps_and_text_need_a_font() {
-        let src = picture(200, 200, |_, _| [255, 255, 255, 255]);
-        let mut doc = Document::new(200, 200);
+        let src = picture(1000, 1000, |_, _| [255, 255, 255, 255]);
+        let mut doc = Document::new(1000, 1000);
         doc.add(ShapeKind::Step { at: (100.0, 100.0) }, style("#e5484d"));
         doc.add(
             ShapeKind::Text {
-                at: (10.0, 10.0),
+                at: (300.0, 300.0),
                 text: "Hi".into(),
             },
             style("#e5484d"),
         );
         assert_eq!(Renderer::new(src.clone()).export(&doc, None).unwrap(), src);
-        // With a font the badge is drawn: its colour inside, white ring.
-        let out = Renderer::new(src).export(&doc, Some(&TextFont)).unwrap();
-        assert_eq!(px(&out, 100, 100), [0xe5, 0x48, 0x4d, 255]);
+        // With a font the badge is drawn: its colour inside (beside the
+        // number), white ring.
+        let out = Renderer::new(src).export(&doc, Some(&test_font())).unwrap();
+        assert_eq!(px(&out, 108, 100), [0xe5, 0x48, 0x4d, 255]);
+        assert_eq!(px(&out, 302, 310), [0xe5, 0x48, 0x4d, 255]);
+    }
+
+    /// Picture pixels in `[x0, x1) × [y0, y1)` equal to `c`.
+    fn count(p: &Picture, (x0, y0, x1, y1): (u32, u32, u32, u32), c: [u8; 4]) -> usize {
+        (y0..y1)
+            .flat_map(|y| (x0..x1).map(move |x| (x, y)))
+            .filter(|&(x, y)| px(p, x, y) == c)
+            .count()
+    }
+
+    #[test]
+    fn text_shape_renders_ink() {
+        let font = test_font();
+        // 2000 px wide: 2 px a unit, so the text is 36 px high.
+        let src = picture(2000, 1000, |_, _| [0, 0, 0, 255]);
+        let mut doc = Document::new(2000, 1000);
+        let text = "Click اضغط Upgrade";
+        doc.add(
+            ShapeKind::Text {
+                at: (100.0, 100.0),
+                text: text.into(),
+            },
+            style("#0a84ff"),
+        );
+        let out = Renderer::new(src).export(&doc, Some(&font)).unwrap();
+        let (w, h) = super::super::text::text_box(&font, text, 2.0);
+        let label = (100, 100, 100 + w as u32, 100 + h as u32);
+        let ink = super::super::color::text_on(Rgba::from_hex("#0a84ff").unwrap());
+        assert!(count(&out, label, [ink.r, ink.g, ink.b, 255]) > 200);
+        assert!(count(&out, label, [0x0a, 0x84, 0xff, 255]) > 1000);
+        // Nothing past the label's right and bottom edges.
+        let right = 100 + w.ceil() as u32 + 1;
+        assert_eq!(px(&out, right, 120), [0, 0, 0, 255]);
+        assert_eq!(px(&out, 120, 100 + h.ceil() as u32 + 1), [0, 0, 0, 255]);
+    }
+
+    #[test]
+    fn empty_text_draws_nothing() {
+        let src = noise(300, 200);
+        let mut doc = Document::new(300, 200);
+        doc.add(
+            ShapeKind::Text {
+                at: (10.0, 10.0),
+                text: String::new(),
+            },
+            style("#0a84ff"),
+        );
+        let out = Renderer::new(src.clone())
+            .export(&doc, Some(&test_font()))
+            .unwrap();
+        assert_eq!(out, src);
+    }
+
+    #[test]
+    fn step_badges_show_their_numbers() {
+        let font = test_font();
+        // 3 px a unit: the badge is 84 px across, the number 39 px high.
+        let src = picture(3000, 600, |_, _| [255, 255, 255, 255]);
+        let mut doc = Document::new(3000, 600);
+        for x in [300.0, 600.0, 900.0] {
+            doc.add(ShapeKind::Step { at: (x, 300.0) }, style("#f5c400"));
+        }
+        let out = Renderer::new(src).export(&doc, Some(&font)).unwrap();
+        let ink = [0x1d, 0x1d, 0x1f, 255];
+        let badge = |cx: u32| {
+            let disc = (cx - 36, 264, cx + 36, 336);
+            assert!(count(&out, disc, ink) > 20, "no number at {cx}");
+            // The number's ink is centred on the badge.
+            let inked: Vec<(u32, u32)> = (264..336)
+                .flat_map(|y| (cx - 36..cx + 36).map(move |x| (x, y)))
+                .filter(|&(x, y)| px(&out, x, y) == ink)
+                .collect();
+            let mid = |f: fn(&(u32, u32)) -> u32| {
+                let lo = inked.iter().map(f).min().unwrap() as f32;
+                let hi = inked.iter().map(f).max().unwrap() as f32;
+                (lo + hi + 1.0) / 2.0
+            };
+            let (mx, my) = (mid(|p| p.0), mid(|p| p.1));
+            assert!(
+                (mx - cx as f32).abs() <= 2.0 && (my - 300.0).abs() <= 2.0,
+                "{mx} {my}"
+            );
+            (264..336)
+                .flat_map(|y| (cx - 36..cx + 36).map(move |x| (x, y)))
+                .map(|(x, y)| px(&out, x, y))
+                .collect::<Vec<_>>()
+        };
+        let (one, two, three) = (badge(300), badge(600), badge(900));
+        assert_ne!(one, two);
+        assert_ne!(two, three);
+        assert_ne!(one, three);
     }
 
     #[test]
@@ -1723,11 +1870,27 @@ mod tests {
             },
             s,
         );
+        for (at, text) in [
+            ((f32::NAN, 3.0), "x"),
+            ((f32::INFINITY, 3.0), "x"),
+            ((-500.0, -500.0), "off the picture"),
+            ((5.0, 5.0), "\n\n"),
+            ((5.0, 5.0), "\u{200f}\u{202e}\u{0301}"),
+        ] {
+            doc.add(
+                ShapeKind::Text {
+                    at,
+                    text: text.into(),
+                },
+                s,
+            );
+        }
         doc.set_background(Some(Background::default()));
+        let font = test_font();
         let mut r = Renderer::new(src);
-        r.export(&doc, Some(&TextFont)).unwrap();
+        r.export(&doc, Some(&font)).unwrap();
         for scale in [1.0, 0.5, 0.001, 0.0, -1.0, f32::NAN, 3.0] {
-            assert!(r.view(&doc, Some(&TextFont), scale).is_some(), "{scale}");
+            assert!(r.view(&doc, Some(&font), scale).is_some(), "{scale}");
         }
     }
 
