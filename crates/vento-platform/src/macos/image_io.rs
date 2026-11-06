@@ -29,7 +29,8 @@ use objc2_image_io::{
 };
 use vento_core::convert::{ConvertError, ImageFormat};
 
-use crate::webp;
+use super::thumbnail;
+use crate::{DecodeError, RgbaImage, webp};
 
 /// Property dictionaries as ImageIO hands them out: string keys, any values.
 type Properties = CFDictionary<CFString, CFType>;
@@ -52,6 +53,59 @@ pub(crate) fn probe_image(path: &Path) -> Result<Option<ImageFormat>, ConvertErr
         };
         Ok(format_of_type(&uti.to_string()))
     })
+}
+
+/// The first frame of the picture at `path` at full size, upright, in sRGB
+/// and not premultiplied; refused from its header when it has more than
+/// `max_pixels` pixels.
+pub(crate) fn decode_image(path: &Path, max_pixels: u64) -> Result<RgbaImage, DecodeError> {
+    // Worker threads live long: drain what ImageIO autoreleases per file.
+    autoreleasepool(|_| decode(path, max_pixels))
+}
+
+/// [`decode_image`], inside the autorelease pool it drains.
+fn decode(path: &Path, max_pixels: u64) -> Result<RgbaImage, DecodeError> {
+    let source = open_source(path).map_err(DecodeError::from_convert)?;
+    // SAFETY: `source` is a valid image source; no options. Reading the
+    // properties parses the header only.
+    let props = unsafe { source.properties_at_index(0, None) }
+        // SAFETY: ImageIO property dictionaries have string keys.
+        .map(|props| unsafe { CFRetained::cast_unchecked::<Properties>(props) });
+    let dimension = |key: &CFString| props.as_deref().and_then(|p| number(p, key));
+    // SAFETY: the keys are ImageIO's own statics.
+    let size = unsafe {
+        dimension(kCGImagePropertyPixelWidth).zip(dimension(kCGImagePropertyPixelHeight))
+    };
+    let (w, h) = match size {
+        Some(size) => size,
+        None => {
+            // No size in the metadata: the frame's own, which ImageIO knows
+            // before it decodes any pixel.
+            // SAFETY: `source` is a valid image source; no options.
+            let image = unsafe { source.image_at_index(0, None) }.ok_or(DecodeError::NotAnImage)?;
+            (
+                CGImage::width(Some(&image)) as i64,
+                CGImage::height(Some(&image)) as i64,
+            )
+        }
+    };
+    let (Ok(w), Ok(h)) = (u64::try_from(w), u64::try_from(h)) else {
+        return Err(DecodeError::NotAnImage);
+    };
+    if w == 0 || h == 0 {
+        return Err(DecodeError::NotAnImage);
+    }
+    // Turning the picture swaps its sides, not its pixel count.
+    let pixels = w * h;
+    if pixels > max_pixels {
+        return Err(DecodeError::TooLarge { pixels });
+    }
+    let image =
+        upright_first_frame(&source, props.as_deref()).map_err(DecodeError::from_convert)?;
+    let (w, h) = (CGImage::width(Some(&image)), CGImage::height(Some(&image)));
+    let rect = CGRect::new(CGPoint::new(0.0, 0.0), CGSize::new(w as f64, h as f64));
+    // Drawn into an sRGB bitmap, which matches the colours to sRGB.
+    thumbnail::draw(&image, w, h, rect).ok_or(DecodeError::NotAnImage)
 }
 
 /// Writes the first frame of `src`, upright, into the existing file `dst` as
@@ -506,6 +560,9 @@ pub(super) mod test_support {
         pub orientation: Option<i32>,
         /// `{Exif}.DateTimeOriginal`.
         pub date: Option<&'static str>,
+        /// A square of this colour, 8 pixels a side, in the top-left
+        /// corner (opaque fills only).
+        pub marker: Option<[f64; 3]>,
     }
 
     impl Fixture {
@@ -520,6 +577,7 @@ pub(super) mod test_support {
                 frames: 1,
                 orientation: None,
                 date: None,
+                marker: None,
             }
         }
 
@@ -575,6 +633,13 @@ pub(super) mod test_support {
                 unsafe { CGContext::set_fill_color(Some(&context), [r, g, b, 1.0].as_ptr()) };
                 let size = CGSize::new(self.width as f64, self.height as f64);
                 CGContext::fill_rect(Some(&context), CGRect::new(CGPoint::new(0.0, 0.0), size));
+            }
+            if let Some([r, g, b]) = self.marker {
+                unsafe { CGContext::set_fill_color(Some(&context), [r, g, b, 1.0].as_ptr()) };
+                // The context's origin is bottom-left.
+                let top_left = CGPoint::new(0.0, self.height as f64 - 8.0);
+                let rect = CGRect::new(top_left, CGSize::new(8.0, 8.0));
+                CGContext::fill_rect(Some(&context), rect);
             }
             CGBitmapContextCreateImage(Some(&context)).unwrap()
         }
@@ -661,7 +726,8 @@ mod tests {
         Fill, Fixture, boolean, corner_pixel, corner_pixel_in, dictionary, frame_count, properties,
         string,
     };
-    use super::{number, probe_image, write_image};
+    use super::{decode_image, number, probe_image, write_image};
+    use crate::{DecodeError, RgbaImage};
 
     /// Converts `src` into a fresh empty file in `dir`, as the batch does.
     fn convert(src: &Path, dir: &Path, format: ImageFormat) -> PathBuf {
@@ -1022,5 +1088,113 @@ mod tests {
             string(&exif, unsafe { kCGImagePropertyExifDateTimeOriginal }).as_deref(),
             Some(date)
         );
+    }
+
+    /// The picture limit the Markup action opens pictures with.
+    const MAX_PIXELS: u64 = 40_000_000;
+
+    /// The straight RGBA of `image`'s pixel at `x`, `y`.
+    fn pixel(image: &RgbaImage, x: u32, y: u32) -> [u8; 4] {
+        let i = ((y * image.width + x) * 4) as usize;
+        image.pixels[i..i + 4].try_into().unwrap()
+    }
+
+    /// Writes 8-bit RGBA `pixels` as an sRGB PNG.
+    fn write_png(path: &Path, width: u32, height: u32, pixels: &[u8]) {
+        let file = std::io::BufWriter::new(fs::File::create(path).unwrap());
+        let mut encoder = png::Encoder::new(file, width, height);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        encoder.set_source_srgb(png::SrgbRenderingIntent::Perceptual);
+        encoder.set_compression(png::Compression::Fastest);
+        let mut writer = encoder.write_header().unwrap();
+        writer.write_image_data(pixels).unwrap();
+    }
+
+    /// A PNG cut off soon after its pixels begin: the signature, the
+    /// header of a `width`×`height` RGBA picture, and the first 32 KiB of
+    /// its first data chunk (zeros). ImageIO reads no size from a file much
+    /// shorter than about 19 KB.
+    fn truncated_png(width: u32, height: u32) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        let mut encoder = png::Encoder::new(&mut bytes, width, height);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        drop(encoder.write_header().unwrap());
+        // The signature (8 bytes) and the IHDR chunk (25).
+        bytes.truncate(33);
+        bytes.extend_from_slice(&65_536u32.to_be_bytes());
+        bytes.extend_from_slice(b"IDAT");
+        bytes.resize(32 * 1024, 0);
+        bytes
+    }
+
+    #[test]
+    fn decode_png_full_size() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("big.png");
+        let (w, h) = (5000u32, 3000u32);
+        let mut pixels = vec![255u8; (w * h * 4) as usize];
+        let last = ((h * w - 1) * 4) as usize;
+        pixels[last..].copy_from_slice(&[10, 200, 30, 255]);
+        pixels[..4].copy_from_slice(&[200, 100, 50, 128]);
+        write_png(&src, w, h, &pixels);
+        let image = decode_image(&src, MAX_PIXELS).unwrap();
+        assert_eq!((image.width, image.height), (w, h));
+        assert_eq!(image.pixels.len(), (w * h * 4) as usize);
+        assert_eq!(pixel(&image, 4999, 2999), [10, 200, 30, 255]);
+        assert_eq!(pixel(&image, 4998, 2999), [255, 255, 255, 255]);
+        // Straight alpha: the colour of a half-clear pixel is not darkened.
+        let half = pixel(&image, 0, 0);
+        assert_eq!(half[3], 128);
+        for (got, want) in half.iter().zip([200u8, 100, 50]) {
+            assert!(got.abs_diff(want) <= 2, "half-clear pixel {half:?}");
+        }
+    }
+
+    #[test]
+    fn decode_applies_orientation() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("turned.jpg");
+        Fixture {
+            fill: Fill::Color([0.0, 0.0, 1.0]),
+            marker: Some([1.0, 0.0, 0.0]),
+            orientation: Some(6),
+            ..Fixture::new(40, 20)
+        }
+        .write(&src, ImageFormat::Jpeg);
+        let image = decode_image(&src, MAX_PIXELS).unwrap();
+        assert_eq!((image.width, image.height), (20, 40));
+        let red = |[r, g, b, a]: [u8; 4]| r > 200 && g < 60 && b < 60 && a == 255;
+        let blue = |[r, g, b, a]: [u8; 4]| r < 60 && g < 60 && b > 200 && a == 255;
+        // Turned a quarter clockwise: the top-left square is now top-right.
+        let top_right = pixel(&image, 16, 3);
+        assert!(red(top_right), "top right {top_right:?}");
+        let top_left = pixel(&image, 3, 3);
+        assert!(blue(top_left), "top left {top_left:?}");
+    }
+
+    #[test]
+    fn decode_refuses_too_large() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("huge.png");
+        fs::write(&src, truncated_png(8000, 6000)).unwrap();
+        assert_eq!(
+            decode_image(&src, MAX_PIXELS),
+            Err(DecodeError::TooLarge { pixels: 48_000_000 })
+        );
+    }
+
+    #[test]
+    fn decode_broken_is_not_image() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("broken.png");
+        fs::write(&src, "just some words, not pixels\n").unwrap();
+        assert_eq!(decode_image(&src, MAX_PIXELS), Err(DecodeError::NotAnImage));
+        let missing = dir.path().join("missing.png");
+        assert!(matches!(
+            decode_image(&missing, MAX_PIXELS),
+            Err(DecodeError::Io(_))
+        ));
     }
 }

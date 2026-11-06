@@ -16,7 +16,7 @@ use image::{DynamicImage, ExtendedColorType, ImageDecoder, ImageEncoder, ImageRe
 use vento_core::convert::{ConvertError, ImageFormat};
 
 use super::heif;
-use crate::webp;
+use crate::{DecodeError, webp};
 
 /// JPEG's quality, 1 to 100: the Mac's 0.9.
 const JPEG_QUALITY: u8 = 90;
@@ -66,6 +66,43 @@ pub(crate) fn write_image(src: &Path, dst: &Path, format: ImageFormat) -> Result
     let bytes = encode(&source, format)?;
     std::fs::write(dst, bytes)?;
     Ok(())
+}
+
+/// The first frame of the picture at `path` at full size, upright and not
+/// premultiplied; refused from its header when it has more than
+/// `max_pixels` pixels. The colour profile is not applied: the pixels are
+/// handed over as stored, which is sRGB for most pictures. HEIC goes
+/// through libheif (`Unsupported` on Windows).
+pub(crate) fn decode_image(path: &Path, max_pixels: u64) -> Result<crate::RgbaImage, DecodeError> {
+    let (width, height) = if heif_kind(path)
+        .map_err(DecodeError::from_convert)?
+        .is_some()
+    {
+        heif::size(path).map_err(DecodeError::from_convert)?
+    } else {
+        ImageReader::open(path)
+            .and_then(ImageReader::with_guessed_format)
+            .map_err(|e| DecodeError::Io(e.to_string()))?
+            .into_dimensions()
+            .map_err(|_| DecodeError::NotAnImage)?
+    };
+    if width == 0 || height == 0 {
+        return Err(DecodeError::NotAnImage);
+    }
+    // Turning the picture swaps its sides, not its pixel count.
+    let pixels = u64::from(width) * u64::from(height);
+    if pixels > max_pixels {
+        return Err(DecodeError::TooLarge { pixels });
+    }
+    let rgba = read(path)
+        .map_err(DecodeError::from_convert)?
+        .image
+        .into_rgba8();
+    Ok(crate::RgbaImage {
+        width: rgba.width(),
+        height: rgba.height(),
+        pixels: rgba.into_raw(),
+    })
 }
 
 /// A decoded first frame, upright, and what came with it.
@@ -410,5 +447,111 @@ mod tests {
             Orientation::from_exif_chunk(&exif),
             Some(Orientation::NoTransforms)
         );
+    }
+
+    /// The picture limit the Markup action opens pictures with.
+    const MAX_PIXELS: u64 = 40_000_000;
+
+    /// A PNG cut off soon after its pixels begin: the signature, the
+    /// header of a `width`×`height` RGBA picture, and the first 32 KiB of
+    /// its first data chunk (zeros).
+    fn truncated_png(width: u32, height: u32) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        let mut encoder = png::Encoder::new(&mut bytes, width, height);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        drop(encoder.write_header().unwrap());
+        // The signature (8 bytes) and the IHDR chunk (25).
+        bytes.truncate(33);
+        bytes.extend_from_slice(&65_536u32.to_be_bytes());
+        bytes.extend_from_slice(b"IDAT");
+        bytes.resize(32 * 1024, 0);
+        bytes
+    }
+
+    /// The RGBA of `image`'s pixel at `x`, `y`.
+    fn pixel(image: &crate::RgbaImage, x: u32, y: u32) -> [u8; 4] {
+        let i = ((y * image.width + x) * 4) as usize;
+        image.pixels[i..i + 4].try_into().unwrap()
+    }
+
+    #[test]
+    fn decode_png_full_size() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("big.png");
+        let (w, h) = (5000, 3000);
+        let mut picture = RgbaImage::from_pixel(w, h, Rgba([255, 255, 255, 255]));
+        picture.put_pixel(4999, 2999, Rgba([10, 200, 30, 255]));
+        picture.put_pixel(0, 0, Rgba([200, 100, 50, 128]));
+        let mut file = std::io::BufWriter::new(std::fs::File::create(&src).unwrap());
+        PngEncoder::new_with_quality(
+            &mut file,
+            image::codecs::png::CompressionType::Fast,
+            image::codecs::png::FilterType::NoFilter,
+        )
+        .write_image(picture.as_raw(), w, h, ExtendedColorType::Rgba8)
+        .unwrap();
+        drop(file);
+        let image = decode_image(&src, MAX_PIXELS).unwrap();
+        assert_eq!((image.width, image.height), (w, h));
+        assert_eq!(image.pixels.len(), (w * h * 4) as usize);
+        assert_eq!(pixel(&image, 4999, 2999), [10, 200, 30, 255]);
+        assert_eq!(pixel(&image, 4998, 2999), [255, 255, 255, 255]);
+        // Straight alpha, as stored.
+        assert_eq!(pixel(&image, 0, 0), [200, 100, 50, 128]);
+    }
+
+    #[test]
+    fn decode_applies_orientation() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("turned.jpg");
+        // Blue, with a red square 8 pixels a side in the top-left corner.
+        let rgb = RgbImage::from_fn(40, 20, |x, y| {
+            if x < 8 && y < 8 {
+                image::Rgb([255, 0, 0])
+            } else {
+                image::Rgb([0, 0, 255])
+            }
+        });
+        let mut file = Vec::new();
+        let mut encoder = JpegEncoder::new_with_quality(&mut file, 95);
+        encoder.set_exif_metadata(EXIF_ROTATE_90.to_vec()).unwrap();
+        encoder
+            .write_image(rgb.as_raw(), 40, 20, ExtendedColorType::Rgb8)
+            .unwrap();
+        std::fs::write(&src, file).unwrap();
+        let image = decode_image(&src, MAX_PIXELS).unwrap();
+        assert_eq!((image.width, image.height), (20, 40));
+        let red = |[r, g, b, a]: [u8; 4]| r > 200 && g < 60 && b < 60 && a == 255;
+        let blue = |[r, g, b, a]: [u8; 4]| r < 60 && g < 60 && b > 200 && a == 255;
+        // Turned a quarter clockwise: the top-left square is now top-right.
+        let top_right = pixel(&image, 16, 3);
+        assert!(red(top_right), "top right {top_right:?}");
+        let top_left = pixel(&image, 3, 3);
+        assert!(blue(top_left), "top left {top_left:?}");
+    }
+
+    #[test]
+    fn decode_refuses_too_large() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("huge.png");
+        std::fs::write(&src, truncated_png(8000, 6000)).unwrap();
+        assert_eq!(
+            decode_image(&src, MAX_PIXELS),
+            Err(DecodeError::TooLarge { pixels: 48_000_000 })
+        );
+    }
+
+    #[test]
+    fn decode_broken_is_not_image() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("broken.png");
+        std::fs::write(&src, "just some words, not pixels\n").unwrap();
+        assert_eq!(decode_image(&src, MAX_PIXELS), Err(DecodeError::NotAnImage));
+        let missing = dir.path().join("missing.png");
+        assert!(matches!(
+            decode_image(&missing, MAX_PIXELS),
+            Err(DecodeError::Io(_))
+        ));
     }
 }

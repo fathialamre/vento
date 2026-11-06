@@ -49,7 +49,7 @@ mod thumbnail;
 mod trash;
 
 pub(crate) use icons::file_icon_at;
-pub(crate) use image_io::{probe_image, write_image};
+pub(crate) use image_io::{decode_image, probe_image, write_image};
 pub(crate) use info::{block_cloud_downloads_on_this_thread, is_package, volume_scope};
 pub use menu::set_ns_menu_direction;
 pub(crate) use pdf::pick_pdfs;
