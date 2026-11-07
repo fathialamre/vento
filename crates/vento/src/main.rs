@@ -191,6 +191,15 @@ fn main() -> Result<(), slint::PlatformError> {
         hub.clone(),
         pocket.clone(),
     );
+    {
+        // A screenshot's Markup button opens the picture in a Markup window.
+        let markup = Rc::downgrade(&markup);
+        pocket.set_markup(Box::new(move |path, at| {
+            if let Some(markup) = markup.upgrade() {
+                markup.open_one(path, at);
+            }
+        }));
+    }
     let drop_executor = executor.clone();
     let drop_pocket = pocket.clone();
     let drop_info = info.clone();

@@ -1713,6 +1713,7 @@ component ShotGrid inherits Rectangle {
     callback copy(int);
     callback copy-text(int);
     callback pocket(int);
+    callback markup(int);
     callback reveal(int);
     callback trash(int);
     callback peek-back();
@@ -2246,7 +2247,7 @@ component ShotGrid inherits Rectangle {
             spacing: 6px;
 
             PillButton {
-                layout-order: Theme.rtl ? 4 : 0;
+                layout-order: Theme.rtl ? 5 : 0;
                 text: @tr("Copy");
                 icon: Icons.copy;
                 primary: true;
@@ -2256,7 +2257,7 @@ component ShotGrid inherits Rectangle {
             }
 
             if root.can-read: PillButton {
-                layout-order: Theme.rtl ? 3 : 0;
+                layout-order: Theme.rtl ? 4 : 0;
                 text: @tr("Copy text");
                 clicked => {
                     root.copy-text(root.peek-index);
@@ -2264,10 +2265,18 @@ component ShotGrid inherits Rectangle {
             }
 
             PillButton {
-                layout-order: Theme.rtl ? 2 : 0;
+                layout-order: Theme.rtl ? 3 : 0;
                 text: @tr("Pocket");
                 clicked => {
                     root.pocket(root.peek-index);
+                }
+            }
+
+            PillButton {
+                layout-order: Theme.rtl ? 2 : 0;
+                text: @tr("Markup");
+                clicked => {
+                    root.markup(root.peek-index);
                 }
             }
 
@@ -2309,6 +2318,7 @@ component ShotCardPanel inherits Rectangle {
     callback copy();
     callback copy-text();
     callback pocket();
+    callback markup();
     callback trash();
 
     property <length> pad: 16px;
@@ -2449,7 +2459,7 @@ component ShotCardPanel inherits Rectangle {
             spacing: 6px;
 
             PillButton {
-                layout-order: Theme.rtl ? 3 : 0;
+                layout-order: Theme.rtl ? 4 : 0;
                 height: 30px;
                 border-radius: 15px;
                 text: @tr("Copy");
@@ -2460,7 +2470,7 @@ component ShotCardPanel inherits Rectangle {
             }
 
             if root.can-read: PillButton {
-                layout-order: Theme.rtl ? 2 : 0;
+                layout-order: Theme.rtl ? 3 : 0;
                 height: 30px;
                 border-radius: 15px;
                 text: @tr("Copy text");
@@ -2471,13 +2481,24 @@ component ShotCardPanel inherits Rectangle {
             }
 
             PillButton {
-                layout-order: Theme.rtl ? 1 : 0;
+                layout-order: Theme.rtl ? 2 : 0;
                 height: 30px;
                 border-radius: 15px;
                 text: @tr("Pocket");
                 icon: Icons.pocket;
                 clicked => {
                     root.pocket();
+                }
+            }
+
+            PillButton {
+                layout-order: Theme.rtl ? 1 : 0;
+                height: 30px;
+                border-radius: 15px;
+                text: @tr("Markup");
+                icon: Icons.markup;
+                clicked => {
+                    root.markup();
                 }
             }
         }
@@ -4362,6 +4383,7 @@ export component PocketIsland inherits Window {
     callback shot-copy(int);
     callback shot-copy-text(int);
     callback shot-pocket(int);
+    callback shot-markup(int);
     callback shot-reveal(int);
     callback shot-trash(int);
     callback shot-peek-back();
@@ -4374,6 +4396,7 @@ export component PocketIsland inherits Window {
     callback card-copy();
     callback card-copy-text();
     callback card-pocket();
+    callback card-markup();
     callback card-trash();
     // The news pill's one button, and its "+N" chip.
     callback news-button-clicked();
@@ -4913,6 +4936,9 @@ export component PocketIsland inherits Window {
                 pocket(i) => {
                     root.shot-pocket(i);
                 }
+                markup(i) => {
+                    root.shot-markup(i);
+                }
                 reveal(i) => {
                     root.shot-reveal(i);
                 }
@@ -4953,6 +4979,9 @@ export component PocketIsland inherits Window {
                 }
                 pocket => {
                     root.card-pocket();
+                }
+                markup => {
+                    root.card-markup();
                 }
                 trash => {
                     root.card-trash();

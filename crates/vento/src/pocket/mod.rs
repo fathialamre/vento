@@ -577,6 +577,10 @@ type LastSerial = Box<dyn Fn() -> Option<u64>>;
 /// Learns whether the island is the virtual one.
 type OnVirtual = Box<dyn Fn(bool)>;
 
+/// Opens a picture in a Markup window, near a point (global logical
+/// points).
+type MarkupHook = Box<dyn Fn(PathBuf, Point)>;
+
 /// Saves where the island was dragged: the key of its screen and its spot
 /// there.
 type OnPlaceDropped = Box<dyn Fn(Option<String>, IslandSpot)>;
@@ -676,6 +680,8 @@ pub struct PocketController {
     /// Tells the Settings window the access to the screenshot folder may
     /// have changed.
     on_shots_changed: RefCell<Option<Box<dyn Fn()>>>,
+    /// Opens a screenshot in Markup (set once Markup exists).
+    markup: RefCell<Option<MarkupHook>>,
     /// The view shown expanded (or last shown).
     view: Cell<View>,
     /// The Clipboard view's rows.
@@ -854,6 +860,7 @@ impl PocketController {
             shots: Self::screenshots(&clip_settings, own_writes.clone(), this.clone()),
             own_writes,
             on_shots_changed: RefCell::new(None),
+            markup: RefCell::new(None),
             view: Cell::new(View::Pocket),
             clip_view,
             shots_view,
@@ -1597,6 +1604,12 @@ impl PocketController {
     /// `Executor::last_serial`).
     pub fn set_last_serial(&self, f: LastSerial) {
         *self.last_serial.borrow_mut() = Some(f);
+    }
+
+    /// Sets how a screenshot's Markup button opens the picture in a Markup
+    /// window.
+    pub fn set_markup(&self, f: MarkupHook) {
+        *self.markup.borrow_mut() = Some(f);
     }
 
     /// Sets what the paused pill's Resume runs.
