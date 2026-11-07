@@ -13,7 +13,7 @@
 
 use tiny_skia::{
     BlendMode, Color, ColorU8, FillRule, FilterQuality, GradientStop, IntSize, LineCap, LineJoin,
-    LinearGradient, Paint, Path, PathBuilder, Pattern, Pixmap, PixmapPaint, PixmapRef, Point,
+    LinearGradient, Mask, Paint, Path, PathBuilder, Pattern, Pixmap, PixmapPaint, PixmapRef, Point,
     Rect as SkRect, SpreadMode, Stroke, StrokeDash, Transform,
 };
 
@@ -953,11 +953,21 @@ fn paint_frame(frame: &mut Pixmap, bg: &Background, at: SkRect, unit: f32) {
 }
 
 /// A `w` by `h` picture of `fill` alone, painted as it is behind a picture
-/// (the panel's preset tiles). `None` when `w` or `h` is zero or memory for
-/// it cannot be had.
-pub fn fill_swatch(fill: &Fill, w: u32, h: u32) -> Option<Picture> {
+/// (the panel's preset tiles), with corners of `radius` pixels left
+/// transparent: the software renderer cannot clip an image to a rounded
+/// rectangle. `None` when `w` or `h` is zero or memory for it cannot be had.
+pub fn fill_swatch(fill: &Fill, w: u32, h: u32, radius: f32) -> Option<Picture> {
     let mut swatch = Pixmap::new(w, h)?;
     paint_fill(&mut swatch, fill);
+    let whole = SkRect::from_xywh(0.0, 0.0, w as f32, h as f32)?;
+    let mut mask = Mask::new(w, h)?;
+    mask.fill_path(
+        &round_rect(whole, radius)?,
+        FillRule::Winding,
+        true,
+        Transform::identity(),
+    );
+    swatch.apply_mask(&mask);
     Some(from_pixmap(swatch))
 }
 
@@ -1581,7 +1591,7 @@ mod tests {
 
     #[test]
     fn swatch_is_the_fill_alone() {
-        let sunset = fill_swatch(&Preset::Sunset.fill(0), 52, 48).unwrap();
+        let sunset = fill_swatch(&Preset::Sunset.fill(0), 52, 48, 0.0).unwrap();
         assert_eq!((sunset.width, sunset.height), (52, 48));
         assert_eq!(sunset.rgba.len(), 52 * 48 * 4);
         assert!(close(
@@ -1595,12 +1605,25 @@ mod tests {
             4
         ));
         // The same seed always gives the same tile; another seed another.
-        let a = fill_swatch(&Preset::Random.fill(7), 52, 48).unwrap();
-        let b = fill_swatch(&Preset::Random.fill(7), 52, 48).unwrap();
-        let c = fill_swatch(&Preset::Random.fill(8), 52, 48).unwrap();
+        let a = fill_swatch(&Preset::Random.fill(7), 52, 48, 0.0).unwrap();
+        let b = fill_swatch(&Preset::Random.fill(7), 52, 48, 0.0).unwrap();
+        let c = fill_swatch(&Preset::Random.fill(8), 52, 48, 0.0).unwrap();
         assert_eq!(a, b);
         assert_ne!(a, c);
-        assert!(fill_swatch(&Preset::Sky.fill(0), 0, 10).is_none());
+        assert!(fill_swatch(&Preset::Sky.fill(0), 0, 10, 0.0).is_none());
+    }
+
+    #[test]
+    fn swatch_corners_are_rounded() {
+        let tile = fill_swatch(&Preset::Sunset.fill(0), 52, 48, 8.0).unwrap();
+        let alpha = |x: usize, y: usize| tile.rgba[(y * 52 + x) * 4 + 3];
+        // The corners are cut away; the edges' middles and the centre stay.
+        for (x, y) in [(0, 0), (51, 0), (0, 47), (51, 47)] {
+            assert_eq!(alpha(x, y), 0, "corner {x},{y}");
+        }
+        for (x, y) in [(26, 0), (0, 24), (51, 24), (26, 47), (26, 24)] {
+            assert_eq!(alpha(x, y), 255, "edge {x},{y}");
+        }
     }
 
     #[test]

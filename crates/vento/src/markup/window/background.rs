@@ -37,6 +37,9 @@ const ASPECTS: [Aspect; 4] = [Aspect::Auto, Aspect::Wide, Aspect::Square, Aspect
 /// A preset tile's picture size in points; `markup_background.slint` shows
 /// it at this size.
 const TILE_PT: (f32, f32) = (52.0, 48.0);
+/// The tiles' corner radius in points, as `markup_background.slint` rounds
+/// their edge.
+const TILE_RADIUS_PT: f32 = 8.0;
 /// Mixed into a new seed after the first 32 bits match the last one's.
 const SEED_NUDGE: u64 = 0x5bd1_e995;
 
@@ -430,7 +433,7 @@ impl MarkupView {
             if !all && *preset != Preset::Random {
                 continue;
             }
-            match fill_swatch(&preset.fill(seed), w, h) {
+            match fill_swatch(&preset.fill(seed), w, h, TILE_RADIUS_PT * scale) {
                 Some(p) => self.bg.pictures.set_row_data(i, image_of(&p)),
                 None => warn!("the {} tile could not be drawn", preset.key()),
             }
