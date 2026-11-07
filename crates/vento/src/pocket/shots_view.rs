@@ -68,7 +68,6 @@ const FILTERS: [ShotFilter; 4] = [
     ShotFilter::Day(Day::Earlier),
 ];
 
-/// The filter of the window's chip `i`.
 /// The file of the screenshot at tile `index` of `shown`; none for an index
 /// outside the list.
 fn shot_path(shown: &[Shot], index: i32) -> Option<PathBuf> {
@@ -88,6 +87,7 @@ fn send_to_markup(shown: &[Shot], index: i32, hook: Option<&MarkupHook>, at: Poi
     }
 }
 
+/// The filter of the window's chip `i`.
 fn filter_at(i: i32) -> Option<ShotFilter> {
     usize::try_from(i)
         .ok()

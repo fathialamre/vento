@@ -2080,8 +2080,9 @@ component ShotGrid inherits Rectangle {
 
     // The peek: back to the grid, the picture large, its path and the
     // actions. It fades in and grows a little from its place.
-    if root.peeking: Rectangle {
+    if root.peeking: peek := Rectangle {
         property <bool> shown;
+        property <image> no-icon;
         property <length> w: parent.width - 2 * root.pad;
 
         init => {
@@ -2239,17 +2240,58 @@ component ShotGrid inherits Rectangle {
             vertical-alignment: center;
         }
 
-        HorizontalLayout {
+        // The buttons. The end group, Markup (an icon) beside Move to Trash,
+        // sits at the end side; the pills never reach it. The `m-` pills hold
+        // the widest forms, out of sight, so `stage` can be chosen
+        // from their real widths in the language in use: 0 as they are,
+        // 1 without Copy's icon, 2 with Show in Finder shrunk to an icon.
+        property <length> btn-y: 10px + root.head-h + 10px + 268px + 10px + 15px + 10px;
+        property <length> btn-gap: 6px;
+        property <length> end-w: 28px + self.btn-gap + trash-pill.width;
+        // What is left of the line for the pills, with a gap before the end group.
+        property <length> avail: self.w - self.end-w - 10px;
+        // PillButton's icon and the space after it.
+        property <length> icon-w: 13px + 6px;
+        property <length> widest: m-copy.width + peek.btn-gap + m-pocket.width + peek.btn-gap + m-finder.width
+            + (root.can-read ? peek.btn-gap + m-text.width : 0px);
+        property <int> stage: self.widest <= self.avail ? 0
+            : self.widest - self.icon-w <= self.avail ? 1 : 2;
+        // Whether the pills in their form at `stage` end before the end group.
+        out property <bool> row-fits: row.preferred-width <= self.avail;
+
+        m-copy := PillButton {
+            visible: false;
+            text: @tr("Copy");
+            icon: Icons.copy;
+            primary: true;
+        }
+
+        m-text := PillButton {
+            visible: false;
+            text: @tr("Copy text");
+        }
+
+        m-pocket := PillButton {
+            visible: false;
+            text: @tr("Pocket");
+        }
+
+        m-finder := PillButton {
+            visible: false;
+            text: @tr("Show in Finder");
+        }
+
+        row := HorizontalLayout {
             x: Theme.rtl ? parent.width - root.pad - self.width : root.pad;
-            y: 10px + root.head-h + 10px + 268px + 10px + 15px + 10px;
+            y: peek.btn-y;
             width: self.preferred-width;
             height: 28px;
-            spacing: 6px;
+            spacing: peek.btn-gap;
 
             PillButton {
-                layout-order: Theme.rtl ? 5 : 0;
+                layout-order: Theme.rtl ? 4 : 0;
                 text: @tr("Copy");
-                icon: Icons.copy;
+                icon: peek.stage == 0 ? Icons.copy : peek.no-icon;
                 primary: true;
                 clicked => {
                     root.copy(root.peek-index);
@@ -2257,7 +2299,7 @@ component ShotGrid inherits Rectangle {
             }
 
             if root.can-read: PillButton {
-                layout-order: Theme.rtl ? 4 : 0;
+                layout-order: Theme.rtl ? 3 : 0;
                 text: @tr("Copy text");
                 clicked => {
                     root.copy-text(root.peek-index);
@@ -2265,38 +2307,49 @@ component ShotGrid inherits Rectangle {
             }
 
             PillButton {
-                layout-order: Theme.rtl ? 3 : 0;
+                layout-order: Theme.rtl ? 2 : 0;
                 text: @tr("Pocket");
                 clicked => {
                     root.pocket(root.peek-index);
                 }
             }
 
-            PillButton {
-                layout-order: Theme.rtl ? 2 : 0;
-                text: @tr("Markup");
-                clicked => {
-                    root.markup(root.peek-index);
-                }
-            }
-
-            PillButton {
+            if peek.stage < 2: PillButton {
                 layout-order: Theme.rtl ? 1 : 0;
                 text: @tr("Show in Finder");
                 clicked => {
                     root.reveal(root.peek-index);
                 }
             }
+
+            if peek.stage >= 2: RoundButton {
+                layout-order: Theme.rtl ? 1 : 0;
+                icon: Icons.reveal;
+                label: @tr("Show in Finder");
+                clicked => {
+                    root.reveal(root.peek-index);
+                }
+            }
         }
 
-        PillButton {
+        trash-pill := PillButton {
             x: Theme.rtl ? root.pad : parent.width - root.pad - self.width;
-            y: 10px + root.head-h + 10px + 268px + 10px + 15px + 10px;
+            y: peek.btn-y;
             text: @tr("Trash");
             icon: Icons.trash;
             danger: true;
             clicked => {
                 root.trash(root.peek-index);
+            }
+        }
+
+        RoundButton {
+            x: Theme.rtl ? trash-pill.x + trash-pill.width + peek.btn-gap : trash-pill.x - peek.btn-gap - self.width;
+            y: peek.btn-y;
+            icon: Icons.markup;
+            label: @tr("Markup");
+            clicked => {
+                root.markup(root.peek-index);
             }
         }
     }
@@ -2406,7 +2459,7 @@ component ShotCardPanel inherits Rectangle {
     }
 
     // The words and buttons, settling with the picture.
-    Rectangle {
+    col := Rectangle {
         x: root.col-x;
         y: root.shown ? 0px : -10px;
         animate y { duration: 420ms; delay: 140ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
@@ -2451,15 +2504,62 @@ component ShotCardPanel inherits Rectangle {
             vertical-alignment: top;
         }
 
-        HorizontalLayout {
+        // The buttons. The end group, Markup beside Move to Trash (both
+        // icons), sits at the end side; the pills never reach it. The `m-`
+        // pills hold the widest forms, out of sight, so `stage` can be
+        // chosen from their real widths in the language in use: 0 as they
+        // are, 1 without their icons, 2 with Copy text an icon, 3 with
+        // Pocket an icon too.
+        property <length> btn-gap: 6px;
+        property <length> btn-d: 30px;
+        property <length> end-w: 2 * col.btn-d + col.btn-gap;
+        // What is left of the column for the pills, with a gap before the end group.
+        property <length> avail: root.col-w - col.end-w - 8px;
+        // PillButton's icon and the space after it.
+        property <length> icon-w: 13px + 6px;
+        property <int> icons: root.can-read ? 2 : 1;
+        property <length> w0: m-copy.width + col.btn-gap + m-pocket.width
+            + (root.can-read ? col.btn-gap + m-text.width : 0px);
+        property <length> w1: col.w0 - col.icons * col.icon-w;
+        property <length> w2: root.can-read ? col.w1 - (m-text.width - col.icon-w) + col.btn-d : col.w1;
+        property <length> w3: col.w2 - (m-pocket.width - col.icon-w) + col.btn-d;
+        property <int> stage: col.w0 <= col.avail ? 0
+            : col.w1 <= col.avail ? 1
+            : col.w2 <= col.avail ? 2 : 3;
+        property <image> no-icon;
+        // Whether the pills in their form at `stage` end before the end group.
+        out property <bool> row-fits: row.preferred-width <= self.avail;
+
+        m-copy := PillButton {
+            visible: false;
+            height: 30px;
+            text: @tr("Copy");
+            primary: true;
+        }
+
+        m-text := PillButton {
+            visible: false;
+            height: 30px;
+            text: @tr("Copy text");
+            icon: PanelIcons.scan-text;
+        }
+
+        m-pocket := PillButton {
+            visible: false;
+            height: 30px;
+            text: @tr("Pocket");
+            icon: Icons.pocket;
+        }
+
+        row := HorizontalLayout {
             x: Theme.rtl ? parent.width - self.width : 0px;
             y: root.buttons-y;
             width: self.preferred-width;
             height: 30px;
-            spacing: 6px;
+            spacing: col.btn-gap;
 
             PillButton {
-                layout-order: Theme.rtl ? 4 : 0;
+                layout-order: Theme.rtl ? 3 : 0;
                 height: 30px;
                 border-radius: 15px;
                 text: @tr("Copy");
@@ -2469,44 +2569,65 @@ component ShotCardPanel inherits Rectangle {
                 }
             }
 
-            if root.can-read: PillButton {
-                layout-order: Theme.rtl ? 3 : 0;
+            if root.can-read && col.stage < 2: PillButton {
+                layout-order: Theme.rtl ? 2 : 0;
                 height: 30px;
                 border-radius: 15px;
                 text: @tr("Copy text");
-                icon: PanelIcons.scan-text;
+                icon: col.stage == 0 ? PanelIcons.scan-text : col.no-icon;
                 clicked => {
                     root.copy-text();
                 }
             }
 
-            PillButton {
+            if root.can-read && col.stage >= 2: RoundButton {
                 layout-order: Theme.rtl ? 2 : 0;
+                width: col.btn-d;
+                icon: PanelIcons.scan-text;
+                label: @tr("Copy text");
+                clicked => {
+                    root.copy-text();
+                }
+            }
+
+            if col.stage < 3: PillButton {
+                layout-order: Theme.rtl ? 1 : 0;
                 height: 30px;
                 border-radius: 15px;
                 text: @tr("Pocket");
-                icon: Icons.pocket;
+                icon: col.stage == 0 ? Icons.pocket : col.no-icon;
                 clicked => {
                     root.pocket();
                 }
             }
 
-            PillButton {
+            if col.stage >= 3: RoundButton {
                 layout-order: Theme.rtl ? 1 : 0;
-                height: 30px;
-                border-radius: 15px;
-                text: @tr("Markup");
-                icon: Icons.markup;
+                width: col.btn-d;
+                icon: Icons.pocket;
+                label: @tr("Pocket");
                 clicked => {
-                    root.markup();
+                    root.pocket();
                 }
             }
         }
 
         RoundButton {
-            x: Theme.rtl ? 0px : parent.width - self.width;
+            x: Theme.rtl ? col.btn-d + col.btn-gap : parent.width - 2 * col.btn-d - col.btn-gap;
             y: root.buttons-y;
-            width: 30px;
+            width: col.btn-d;
+            icon: Icons.markup;
+            icon-size: 14px;
+            label: @tr("Markup");
+            clicked => {
+                root.markup();
+            }
+        }
+
+        RoundButton {
+            x: Theme.rtl ? 0px : parent.width - col.btn-d;
+            y: root.buttons-y;
+            width: col.btn-d;
             icon: Icons.trash;
             icon-size: 14px;
             tint: #ff8f87;
