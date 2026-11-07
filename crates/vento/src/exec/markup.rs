@@ -12,7 +12,7 @@ use vento_core::geometry::Point;
 use vento_core::i18n::tr;
 use vento_core::markup::save::{Written, write_png_next_to};
 
-use super::{Executor, LastOp};
+use super::{Executor, LastOp, result_notice};
 
 /// Callback told, on the main thread, how a Markup save ended: the new
 /// file's path, or `None` when nothing was written.
@@ -61,7 +61,8 @@ impl Executor {
 
     /// The save ended, on the main thread: the window hears of it first
     /// (it marks the new file as vento's own and closes), then a new file
-    /// becomes the one Undo removes, with its toast. A failure is the
+    /// becomes the one Undo removes, with its toast; one whose fingerprint
+    /// could not be read is toasted without Undo. A failure is the
     /// window's to say; it stays open.
     fn markup_finished(&self, original: PathBuf, written: io::Result<Written>, at: Point) {
         // Taken before the call, so `done` may start another job.
@@ -86,6 +87,13 @@ impl Executor {
         if let Some(done) = done {
             done(Some(&output));
         }
+        let Some(fingerprint) = fingerprint else {
+            // Saved, but Undo could not tell the file is still vento's.
+            warn!("markup: no Undo for {}", output.display());
+            self.toast
+                .notify(result_notice(ActionId::Markup, saved_text()), at);
+            return;
+        };
         let dest = output.parent().map(Path::to_path_buf).unwrap_or_default();
         let record = CopyRecord {
             dest,
@@ -281,6 +289,27 @@ mod tests {
         assert_eq!(
             fs::read(&output).unwrap(),
             b"drawn on since, in another app"
+        );
+    }
+
+    #[test]
+    fn saved_without_fingerprint_closes_without_undo() {
+        let (dir, original) = folder();
+        let (executor, taken) = executor();
+        let heard = listen(&executor);
+        let output = dir.path().join("shot (edited).png");
+        fs::write(&output, png()).unwrap();
+        let written = Ok(Written {
+            output: output.clone(),
+            fingerprint: None,
+        });
+        executor.markup_finished(original, written, AT);
+        // The window hears it was saved (and closes), never "can't save".
+        assert_eq!(*heard.borrow(), Some(Some(output)));
+        assert_eq!(executor.has_undo(), None);
+        assert_eq!(
+            *taken.0.borrow(),
+            [(Tone::Done, "Saved next to the original".to_owned(), false)]
         );
     }
 

@@ -9,8 +9,8 @@ use vento_core::markup::shape::{Handle, Rect, ShapeKind};
 use vento_core::markup::tool::Tool;
 
 use super::super::logic::{
-    CropGrab, DRAW_START, HIT_SLACK, crop_dragged, crop_grab, draft_look, draft_path, drawn_kind,
-    hit, own_step,
+    CropGrab, DRAW_START, HIT_SLACK, crop_dragged, crop_grab, crop_of, draft_look, draft_path,
+    drawn_kind, hit, own_step, shows,
 };
 use super::{Drag, MIN_CROP, MarkupView};
 
@@ -83,6 +83,10 @@ impl MarkupView {
                 }
             }
             Tool::Brush | Tool::Arrow | Tool::Box | Tool::Circle | Tool::Line | Tool::Blur => {
+                // A shape starts on the picture, as Step and Text do.
+                if !self.on_picture(at) {
+                    return;
+                }
                 self.selected.set(None);
                 *self.drag.borrow_mut() = Drag::Draw {
                     start: at,
@@ -208,7 +212,8 @@ impl MarkupView {
             }
             Drag::Draw { shape, .. } => {
                 self.show_draft(None);
-                if let Some(shape) = shape {
+                // One too small to see is a slip, not an edit.
+                if let Some(shape) = shape.filter(shows) {
                     let style = self.style.get();
                     own_step(&mut self.doc.borrow_mut(), |doc| doc.add(shape, style));
                     self.changed();
@@ -277,11 +282,7 @@ impl MarkupView {
     /// Whether `r` (picture pixels) holds the whole picture, to within half
     /// a pixel.
     fn covers_picture(&self, r: Rect) -> bool {
-        let r = r.normalized();
-        r.x <= 0.5
-            && r.y <= 0.5
-            && r.x + r.w >= self.size.0 as f32 - 0.5
-            && r.y + r.h >= self.size.1 as f32 - 0.5
+        crop_of(r, self.size).is_none()
     }
 
     /// The Crop tool's rectangle becomes the crop (an edit, when it changed
@@ -290,7 +291,7 @@ impl MarkupView {
         let Some(draft) = self.crop_draft.take() else {
             return;
         };
-        let crop = (!self.covers_picture(draft)).then_some(draft);
+        let crop = crop_of(draft, self.size);
         let mut doc = self.doc.borrow_mut();
         if crop != doc.crop() {
             own_step(&mut doc, |doc| doc.set_crop(crop));

@@ -56,8 +56,9 @@ use vento_core::settings::MarkupPrefs;
 use vento_platform::Platform;
 
 use super::logic::{
-    CropGrab, display_scale, handles, in_crop, own_step, render_scale, restyle_if_changed,
-    shape_bounds, title_text, to_picture, to_points, tool_for_key, width_for_key, window_size,
+    CropGrab, display_scale, handles, in_crop, min_size, own_step, render_scale,
+    restyle_if_changed, shape_bounds, title_text, to_picture, to_points, tool_for_key,
+    unfinished_edit, width_for_key, window_size,
 };
 use crate::appearance;
 use crate::exec::Executor;
@@ -270,9 +271,19 @@ impl MarkupView {
         self.id
     }
 
-    /// Whether the picture has edits not saved.
+    /// Whether the picture has edits not saved, counting words still being
+    /// typed and a crop rectangle drawn but not applied: closing and
+    /// quitting ask about those too.
     pub fn is_edited(&self) -> bool {
-        self.doc.borrow().is_edited()
+        let doc = self.doc.borrow();
+        let typed = self.editing.get().map(|_| self.window.get_edit_value());
+        doc.is_edited()
+            || unfinished_edit(
+                typed.as_deref(),
+                self.crop_draft.get(),
+                doc.crop(),
+                self.size,
+            )
     }
 
     /// Whether the window has closed.
@@ -456,21 +467,23 @@ impl MarkupView {
         });
     }
 
-    /// Sizes the window to the picture and centres it on the screen holding
-    /// `at`, brings vento forward and shows it.
+    /// Sizes the window to the picture and centres it on the work area of
+    /// the screen holding `at`, its smallest size fitted to that work area,
+    /// brings vento forward and shows it.
     fn show(&self, at: Point) {
         let screens = self.ctx.platform.screens();
-        let (w, h) = match screen_for(at, &screens) {
-            Some(screen) => {
-                let (w, h) = window_size(self.size, (screen.w, screen.h));
-                let (x, y) = centred_on(screen, w, h);
-                self.window
-                    .window()
-                    .set_position(LogicalPosition::new(x as f32, y as f32));
-                (w, h)
-            }
-            None => window_size(self.size, (1440.0, 900.0)),
-        };
+        let screen = screen_for(at, &screens);
+        let area = screen.map_or((1440.0, 900.0), |s| (s.w, s.h));
+        let (min_w, min_h) = min_size(area);
+        self.window.set_min_w(min_w as f32);
+        self.window.set_min_h(min_h as f32);
+        let (w, h) = window_size(self.size, area);
+        if let Some(screen) = screen {
+            let (x, y) = centred_on(screen, w, h);
+            self.window
+                .window()
+                .set_position(LogicalPosition::new(x as f32, y as f32));
+        }
         self.window
             .window()
             .set_size(LogicalSize::new(w as f32, h as f32));
@@ -877,13 +890,16 @@ impl MarkupView {
         self.step_history(false);
     }
 
-    /// Undo (`back`) or redo, then the crop rectangle follows the crop.
+    /// Undo (`back`) or redo, then the crop rectangle follows the crop. A
+    /// Padding or Corners drag under way loses its preview, so letting go
+    /// of the slider does not bring back what was undone.
     fn step_history(&self, back: bool) {
         if self.held() {
             return;
         }
         self.end_drag();
         self.commit_text();
+        self.bg.drop_live();
         let moved = {
             let mut doc = self.doc.borrow_mut();
             if back { doc.undo() } else { doc.redo() }

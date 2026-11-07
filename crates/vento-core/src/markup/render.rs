@@ -269,6 +269,9 @@ impl Renderer {
                     1.0,
                     Transform::from_translate(a.x as f32, a.y as f32),
                 ),
+                // Replaces the picture under it, as the export's paste
+                // does, so a see-through block never shows the original.
+                blend_mode: BlendMode::Source,
                 ..Paint::default()
             };
             if let Some(r) = SkRect::from_xywh(a.x as f32, a.y as f32, a.w as f32, a.h as f32) {
@@ -2015,6 +2018,40 @@ mod tests {
                 close(px(&view, x / 2, y / 2), px(&export, x, y), 1),
                 "block {bx},{by}"
             );
+        }
+    }
+
+    #[test]
+    fn view_mosaic_matches_export_on_partial_alpha() {
+        // Half see-through noise: where the view drew the mosaic over the
+        // picture, the original would show through the blocks.
+        let src = picture(400, 300, |x, y| {
+            [
+                noise_at(x, y, 1),
+                noise_at(x, y, 2),
+                noise_at(x, y, 3),
+                96 + noise_at(x, y, 4) / 2,
+            ]
+        });
+        let mut doc = Document::new(400, 300);
+        doc.add(
+            ShapeKind::Blur {
+                rect: rect(40.0, 40.0, 200.0, 160.0),
+            },
+            style("#000000"),
+        );
+        let mut r = Renderer::new(src);
+        let export = r.export(&doc, None).unwrap();
+        let view = r.view(&doc, None, 1.0).unwrap();
+        for y in 40..200 {
+            for x in 40..240 {
+                assert!(
+                    close(px(&view, x, y), px(&export, x, y), 3),
+                    "pixel {x},{y}: view {:?}, export {:?}",
+                    px(&view, x, y),
+                    px(&export, x, y)
+                );
+            }
         }
     }
 

@@ -271,8 +271,11 @@ impl Document {
         self.gesture_pushed = false;
     }
 
-    /// Steps back one edit; false when already at the start.
+    /// Steps back one edit; false when already at the start. An open
+    /// gesture ends first, so a later edit makes a new step instead of
+    /// overwriting the one the cursor moved to.
     pub fn undo(&mut self) -> bool {
+        self.end_gesture();
         if self.cursor == 0 {
             return false;
         }
@@ -281,8 +284,10 @@ impl Document {
         true
     }
 
-    /// Steps forward one undone edit; false when there is none.
+    /// Steps forward one undone edit; false when there is none. An open
+    /// gesture ends first, as for [`Document::undo`].
     pub fn redo(&mut self) -> bool {
+        self.end_gesture();
         if self.cursor + 1 >= self.history.len() {
             return false;
         }
@@ -531,6 +536,35 @@ mod tests {
         );
         assert!(doc.undo());
         assert!(doc.shapes().is_empty());
+    }
+
+    #[test]
+    fn undo_mid_gesture_keeps_history() {
+        let mut doc = Document::new(800, 600);
+        let id = arrow(&mut doc);
+        let placed = doc.shapes()[0].kind.clone();
+        doc.begin_gesture();
+        doc.move_by(id, 5.0, 0.0);
+        assert!(doc.undo());
+        // The gesture ended with the undo: this move is a new step and
+        // does not overwrite the step that placed the arrow.
+        doc.move_by(id, 0.0, 5.0);
+        doc.end_gesture();
+        assert_eq!(doc.edit_count(), 2);
+        assert!(!doc.can_redo());
+        assert!(doc.undo());
+        assert_eq!(doc.shapes()[0].kind, placed);
+        assert!(doc.undo());
+        assert!(doc.shapes().is_empty());
+        assert!(doc.redo());
+        assert!(doc.redo());
+        doc.begin_gesture();
+        doc.move_by(id, 5.0, 0.0);
+        assert!(doc.undo());
+        assert!(doc.redo());
+        doc.move_by(id, 1.0, 0.0);
+        doc.end_gesture();
+        assert_eq!(doc.edit_count(), 4);
     }
 
     #[test]

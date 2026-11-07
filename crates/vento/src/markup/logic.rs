@@ -20,15 +20,22 @@ pub const TOOLBAR_H: f64 = 56.0;
 pub const FOOTER_H: f64 = 46.0;
 /// Room kept between the picture and the edges of its area, in points.
 pub const AREA_PAD: f32 = 24.0;
-/// The smallest window, in points.
+/// The smallest window, in points, on a screen large enough for it.
 pub const MIN_W: f64 = 1040.0;
 pub const MIN_H: f64 = 700.0;
 /// The share of the screen the window may take when it opens.
 pub const SCREEN_SHARE: f64 = 0.85;
+/// The share of the screen's work area the smallest window may take, so
+/// on a small screen (1280 × 720, a 1024 × 768 VM) the footer and Save
+/// stay on it.
+pub const MIN_SHARE: f64 = 0.95;
 /// How near a shape a click selects it, in points.
 pub const HIT_SLACK: f32 = 6.0;
 /// How far the pointer moves, in points, before a drag starts a shape.
 pub const DRAW_START: f32 = 3.0;
+/// The smallest drawn shape that is added, in picture pixels: a box's
+/// sides, a line's length.
+pub const MIN_SHAPE: f32 = 2.0;
 
 /// The scale that fits a `frame` (picture pixels) into an `area` (points),
 /// keeping its ratio: the smaller of the two side ratios. A side of zero
@@ -58,11 +65,19 @@ pub fn render_scale(display: f32, dpr: f32) -> f32 {
     (display * dpr).min(1.0)
 }
 
+/// The smallest window, in points, on a screen whose work area is `screen`
+/// points: [`MIN_W`] × [`MIN_H`], or [`MIN_SHARE`] of the work area where
+/// that is less.
+pub fn min_size(screen: (f64, f64)) -> (f64, f64) {
+    let share = |side: f64, min: f64| (side.max(1.0) * MIN_SHARE).floor().clamp(1.0, min);
+    (share(screen.0, MIN_W), share(screen.1, MIN_H))
+}
+
 /// The window's size, in points, for a picture of `picture` pixels on a
-/// screen of `screen` points: the picture at one point per pixel with the
-/// toolbar, footer and padding round it, shrunk to fit within
-/// [`SCREEN_SHARE`] of the screen, and never smaller than
-/// [`MIN_W`] × [`MIN_H`] (nor larger than the screen).
+/// screen whose work area is `screen` points: the picture at one point per
+/// pixel with the toolbar, footer and padding round it, shrunk to fit
+/// within [`SCREEN_SHARE`] of the work area, and never smaller than
+/// [`min_size`] (which always fits the work area).
 pub fn window_size(picture: (u32, u32), screen: (f64, f64)) -> (f64, f64) {
     let pad = 2.0 * f64::from(AREA_PAD);
     let chrome = TOOLBAR_H + FOOTER_H + pad;
@@ -71,8 +86,9 @@ pub fn window_size(picture: (u32, u32), screen: (f64, f64)) -> (f64, f64) {
     let fit = ((max_w - pad) / pw)
         .min((max_h - chrome) / ph)
         .clamp(0.0, 1.0);
-    let w = (pw * fit + pad).max(MIN_W).min(screen.0.max(1.0));
-    let h = (ph * fit + chrome).max(MIN_H).min(screen.1.max(1.0));
+    let (min_w, min_h) = min_size(screen);
+    let w = (pw * fit + pad).max(min_w);
+    let h = (ph * fit + chrome).max(min_h);
     (w.round(), h.round())
 }
 
@@ -221,6 +237,22 @@ pub fn drawn_kind(
         Tool::Blur => ShapeKind::Blur { rect },
         Tool::Select | Tool::Crop | Tool::Step | Tool::Text => return None,
     })
+}
+
+/// Whether a drawn shape can be seen, so a slip of the pointer adds no
+/// invisible edit: a Box, Circle or Blur needs [`MIN_SHAPE`] picture pixels
+/// in both directions, a Line or Arrow that length. Other shapes always
+/// show (a brush dot has its round end).
+pub fn shows(kind: &ShapeKind) -> bool {
+    match kind {
+        ShapeKind::Box { rect } | ShapeKind::Circle { rect } | ShapeKind::Blur { rect } => {
+            rect.w.abs() >= MIN_SHAPE && rect.h.abs() >= MIN_SHAPE
+        }
+        ShapeKind::Line { from, to } | ShapeKind::Arrow { from, to } => {
+            (to.0 - from.0).hypot(to.1 - from.1) >= MIN_SHAPE
+        }
+        _ => true,
+    }
 }
 
 /// How the shape being drawn is previewed: its line width in picture
@@ -470,6 +502,31 @@ pub fn title_text(name: &str) -> String {
     fill(&tr("Markup — {name}"), &[("name", name)])
 }
 
+/// The crop the Crop tool's rectangle `draft` makes on a picture of
+/// `size` pixels: none when it holds the whole picture, to within half a
+/// pixel.
+pub fn crop_of(draft: Rect, size: (u32, u32)) -> Option<Rect> {
+    let r = draft.normalized();
+    let (w, h) = (size.0 as f32, size.1 as f32);
+    let whole = r.x <= 0.5 && r.y <= 0.5 && r.x + r.w >= w - 0.5 && r.y + r.h >= h - 0.5;
+    (!whole).then_some(draft)
+}
+
+/// Whether a window holds work its document does not have yet: words
+/// typed in a label not yet ended (`typed`, when one is being typed), or a
+/// Crop tool rectangle (`draft`) that would change the `applied` crop of a
+/// picture of `size` pixels. Closing and quitting ask about it as about
+/// any edit.
+pub fn unfinished_edit(
+    typed: Option<&str>,
+    draft: Option<Rect>,
+    applied: Option<Rect>,
+    size: (u32, u32),
+) -> bool {
+    typed.is_some_and(|t| !t.trim().is_empty())
+        || draft.is_some_and(|d| crop_of(d, size) != applied)
+}
+
 /// What a press with the Crop tool grabs.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum CropGrab {
@@ -590,9 +647,106 @@ mod tests {
         let (w, h) = window_size((5000, 3000), (1440.0, 900.0));
         assert!(w <= 1440.0 * 0.85 && h <= 900.0 * 0.85, "{w} × {h}");
         assert!(w >= MIN_W && h >= MIN_H);
-        // A screen smaller than the minimum still holds the window.
-        let (w, h) = window_size((5000, 3000), (1000.0, 600.0));
-        assert!(w <= 1000.0 && h <= 600.0);
+        // A screen smaller than the minimum still holds the window, and
+        // the window is no smaller than it lets itself be.
+        for screen in [(1000.0, 600.0), (1280.0, 720.0), (1024.0, 740.0)] {
+            for picture in [(5000, 3000), (400, 300), (300, 4000)] {
+                let (w, h) = window_size(picture, screen);
+                let (min_w, min_h) = min_size(screen);
+                assert!(w <= screen.0 && h <= screen.1, "{w} × {h} on {screen:?}");
+                assert!(w >= min_w && h >= min_h, "{w} × {h} on {screen:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn min_size_fits_the_work_area() {
+        assert_eq!(min_size((1440.0, 900.0)), (MIN_W, MIN_H));
+        assert_eq!(min_size((1280.0, 720.0)), (MIN_W, 684.0));
+        assert_eq!(min_size((1024.0, 740.0)), (972.0, MIN_H));
+        assert_eq!(min_size((1000.0, 600.0)), (950.0, 570.0));
+        assert_eq!(min_size((0.0, 0.0)), (1.0, 1.0));
+    }
+
+    #[test]
+    fn typed_words_and_an_unapplied_crop_are_edits() {
+        let size = (800, 600);
+        let whole = Rect {
+            x: 0.0,
+            y: 0.0,
+            w: 800.0,
+            h: 600.0,
+        };
+        let part = Rect {
+            x: 10.0,
+            y: 10.0,
+            w: 300.0,
+            h: 200.0,
+        };
+        assert!(!unfinished_edit(None, None, None, size));
+        // Words being typed, not only spaces.
+        assert!(unfinished_edit(Some("Upgrade"), None, None, size));
+        assert!(!unfinished_edit(Some(" \n"), None, None, size));
+        // A crop rectangle drawn and not applied.
+        assert!(unfinished_edit(None, Some(part), None, size));
+        // The Crop tool showing what is already applied is no edit, nor is
+        // the whole picture with no crop.
+        assert!(!unfinished_edit(None, Some(part), Some(part), size));
+        assert!(!unfinished_edit(None, Some(whole), None, size));
+        // Back to the whole picture from a crop is one.
+        assert!(unfinished_edit(None, Some(whole), Some(part), size));
+    }
+
+    #[test]
+    fn crop_of_the_whole_picture_is_none() {
+        let size = (800, 600);
+        let r = |x, y, w, h| Rect { x, y, w, h };
+        assert_eq!(crop_of(r(0.2, 0.0, 799.9, 600.0), size), None);
+        assert_eq!(crop_of(r(800.0, 600.0, -800.0, -600.0), size), None);
+        let part = r(1.0, 0.0, 799.0, 600.0);
+        assert_eq!(crop_of(part, size), Some(part));
+    }
+
+    #[test]
+    fn invisible_shapes_are_not_added() {
+        let rect = |w, h| Rect {
+            x: 10.0,
+            y: 10.0,
+            w,
+            h,
+        };
+        let kinds: [fn(Rect) -> ShapeKind; 3] = [
+            |r| ShapeKind::Box { rect: r },
+            |r| ShapeKind::Circle { rect: r },
+            |r| ShapeKind::Blur { rect: r },
+        ];
+        for kind in kinds {
+            assert!(!shows(&kind(rect(0.0, 0.0))));
+            assert!(!shows(&kind(rect(1.5, 1.5))));
+            // Flat in one direction: no area to draw.
+            assert!(!shows(&kind(rect(40.0, 0.0))));
+            assert!(!shows(&kind(rect(0.5, 40.0))));
+            assert!(shows(&kind(rect(2.0, 2.0))));
+            assert!(shows(&kind(rect(40.0, 30.0))));
+        }
+        let line = |to| ShapeKind::Line {
+            from: (10.0, 10.0),
+            to,
+        };
+        let arrow = |to| ShapeKind::Arrow {
+            from: (10.0, 10.0),
+            to,
+        };
+        assert!(!shows(&line((10.0, 10.0))));
+        assert!(!shows(&arrow((11.0, 11.0))));
+        assert!(shows(&line((12.0, 10.0))));
+        assert!(shows(&arrow((10.0, 40.0))));
+        // A brush dot shows (its round end).
+        let dot = ShapeKind::Stroke {
+            brush: Brush::Pen,
+            points: vec![(10.0, 10.0)],
+        };
+        assert!(shows(&dot));
     }
 
     #[test]

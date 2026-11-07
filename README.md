@@ -294,7 +294,7 @@ cover every change.
 **Background** puts the picture on a soft backdrop. Press **Random background**
 for a new one every time, or pick one of seven (Sunset, Sky, Ocean, Peach,
 Pastel, Graphite, Vento), then set the padding, the corners, the shadow and the
-shape (Auto, 16:9, 1:1 or 4:3). What the window shows is what is saved.
+size (Auto, 16:9, 1:1 or 4:3). What the window shows is what is saved.
 
 Nothing is written until you press **Save**, which offers three choices:
 

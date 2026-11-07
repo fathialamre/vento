@@ -81,6 +81,11 @@ impl BackgroundState {
         self.live.get()
     }
 
+    /// Drops the preview of a drag under way, if any.
+    pub(super) fn drop_live(&self) {
+        self.live.set(None);
+    }
+
     /// The next count for a seed.
     fn next_count(&self) -> u64 {
         let n = self.counter.get().wrapping_add(1);
@@ -298,14 +303,31 @@ impl MarkupView {
         self.changed();
     }
 
+    /// Whether the picture is held (the closing question shows or a save
+    /// runs): the panel then shows the document's background again instead
+    /// of changing it.
+    fn bg_held(&self) -> bool {
+        if !self.held() {
+            return false;
+        }
+        self.show_background();
+        true
+    }
+
     /// The switch: on puts the panel's choices behind the picture, off
     /// takes the background away (the choices stay for the next time).
     fn bg_toggled(&self, on: bool) {
+        if self.bg_held() {
+            return;
+        }
         self.commit_background(on.then(|| self.bg.choices.get()));
     }
 
     /// Random background: a new look, selected, with the background on.
     fn bg_random(&self) {
+        if self.bg_held() {
+            return;
+        }
         let count = self.bg.next_count();
         let nanos = clock_nanos();
         self.bg_choose(|b| *b = random_background(*b, nanos, count));
@@ -314,6 +336,9 @@ impl MarkupView {
     /// Changes the panel's choices with `f`: the background goes on with
     /// them (one edit) and they are remembered.
     fn bg_choose(&self, f: impl FnOnce(&mut Background)) {
+        if self.bg_held() {
+            return;
+        }
         let mut bg = self.bg.choices.get();
         f(&mut bg);
         let bg = bg.clamped();
@@ -331,6 +356,9 @@ impl MarkupView {
     /// A Padding or Corners slider moved: `f` changes what is previewed;
     /// nothing is an edit until it is let go.
     fn bg_slide(&self, f: impl FnOnce(&mut Background)) {
+        if self.bg_held() {
+            return;
+        }
         let mut bg = self.bg.live.get().unwrap_or_else(|| self.bg.choices.get());
         f(&mut bg);
         let bg = bg.clamped();
@@ -341,6 +369,9 @@ impl MarkupView {
 
     /// The slider is let go: the previewed background is the choice.
     fn bg_slide_end(&self) {
+        if self.bg_held() {
+            return;
+        }
         let Some(live) = self.bg.live.get() else {
             return;
         };

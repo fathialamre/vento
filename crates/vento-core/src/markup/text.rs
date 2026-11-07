@@ -1,4 +1,4 @@
-//! Text on pictures: lines split on `\n`, each line put in display order
+//! Text on pictures: lines split on line breaks, each line put in display order
 //! with the Unicode bidi algorithm, every run shaped with harfrust (so
 //! Arabic joins and ligates), and glyph outlines from skrifa as tiny-skia
 //! paths. Lengths are picture pixels.
@@ -108,7 +108,8 @@ impl TextFont {
         })
     }
 
-    /// Lays out `text` at `size_px`: one line per `\n`, each in display
+    /// Lays out `text` at `size_px`: one line per line break (`\n`, `\r\n`,
+    /// `\r`, U+0085, U+2028 or U+2029; a tab counts as a space), each in display
     /// order with its own paragraph direction (from its first strong
     /// character) and aligned to that direction's start, right-to-left
     /// lines to the right edge.
@@ -116,6 +117,7 @@ impl TextFont {
         let m = &self.metrics;
         let scale = size_px / f32::from(m.units_per_em);
         let line_height = (m.ascent - m.descent + m.leading) * scale;
+        let text = normalise_breaks(text);
         let lines: Vec<Line> = text.split('\n').map(|l| self.line(l)).collect();
         let width = lines.iter().map(|l| l.width).fold(0.0, f32::max) * scale;
         let mut glyphs = Vec::new();
@@ -225,6 +227,14 @@ impl OutlinePen for SkiaPen {
     fn close(&mut self) {
         self.0.close();
     }
+}
+
+/// `text` with every line break as `\n` (`\r\n` counting as one) and every
+/// tab as a space, so no break or tab reaches the shaper as a glyph.
+fn normalise_breaks(text: &str) -> String {
+    text.replace("\r\n", "\n")
+        .replace(['\r', '\u{85}', '\u{2028}', '\u{2029}'], "\n")
+        .replace('\t', " ")
 }
 
 /// Width and height of a text label holding `text`, padding included, when
@@ -345,6 +355,24 @@ mod tests {
         let two = f.layout("a\nb", 40.0).height;
         assert!(one > 0.0);
         assert!((two - 2.0 * one).abs() < 0.01, "{one} {two}");
+    }
+
+    #[test]
+    fn carriage_returns_and_paragraph_separators_split_lines() {
+        let f = font();
+        let want = f.layout("ab\ncd", 40.0);
+        for text in [
+            "ab\r\ncd",
+            "ab\rcd",
+            "ab\u{2029}cd",
+            "ab\u{85}cd",
+            "ab\u{2028}cd",
+        ] {
+            assert_eq!(f.layout(text, 40.0), want, "{text:?}");
+        }
+        assert_eq!(f.layout("a\tb", 40.0), f.layout("a b", 40.0));
+        // A Windows line ending is one break, not two.
+        assert_eq!(f.layout("a\r\n", 40.0), f.layout("a\n", 40.0));
     }
 
     #[test]

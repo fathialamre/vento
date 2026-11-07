@@ -328,10 +328,15 @@ export component MarkupWindow inherits Window {
     title: root.heading;
     preferred-width: 1040px;
     preferred-height: 700px;
-    min-width: 1040px;
-    min-height: 700px;
+    min-width: root.min-w;
+    min-height: root.min-h;
     background: Theme.bg;
     forward-focus: keys;
+
+    // The smallest the window may be, in points: Rust sets it from the
+    // screen's work area, so the footer and Save stay on a small screen.
+    in property <length> min-w: 1040px;
+    in property <length> min-h: 700px;
 
     // The window title: "Markup — shot.png".
     in property <string> heading;

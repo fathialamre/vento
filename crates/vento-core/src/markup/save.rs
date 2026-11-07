@@ -60,7 +60,9 @@ pub struct Written {
     /// Where the PNG now is.
     pub output: PathBuf,
     /// Its identity right after it was placed, for the files history.
-    pub fingerprint: Fingerprint,
+    /// `None` when it could not be read: the file is saved all the same,
+    /// but Undo has no way to tell it is still vento's and leaves it.
+    pub fingerprint: Option<Fingerprint>,
 }
 
 /// Writes `png` beside `original` under a free name (`x (edited).png`, then
@@ -68,17 +70,23 @@ pub struct Written {
 /// flushed and only then given its final name; nothing existing is replaced
 /// and the partial is removed on any failure.
 pub fn write_png_next_to(original: &Path, png: &[u8]) -> io::Result<Written> {
-    write_via(original, |file| {
-        file.write_all(png)?;
-        durable::sync(file)
-    })
+    write_via(
+        original,
+        |file| {
+            file.write_all(png)?;
+            durable::sync(file)
+        },
+        Fingerprint::of,
+    )
 }
 
 /// [`write_png_next_to`] with the filling of the partial file given as
-/// `write`, so a failing write can be tested.
+/// `write` and the reading of the placed file's identity as `fingerprint`,
+/// so a failing write or fingerprint can be tested.
 fn write_via(
     original: &Path,
     write: impl FnOnce(&mut File) -> io::Result<()>,
+    fingerprint: impl FnOnce(&Path) -> io::Result<Fingerprint>,
 ) -> io::Result<Written> {
     let dir = match original.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent,
@@ -91,7 +99,15 @@ fn write_via(
     drop(file);
     let output = place_partial(&partial.path, dir, &name, false)?;
     partial.published = true;
-    let fingerprint = Fingerprint::of(&output)?;
+    // The file is in place: from here on the save has happened.
+    let fingerprint = fingerprint(&output)
+        .inspect_err(|e| {
+            log::warn!(
+                "saved {} but could not fingerprint it: {e}",
+                output.display()
+            );
+        })
+        .ok();
     Ok(Written {
         output,
         fingerprint,
@@ -203,12 +219,44 @@ mod tests {
         let original = dir.path().join("shot.jpg");
         fs::write(&original, b"x").unwrap();
         let before = listing(dir.path());
-        let result = write_via(&original, |file| {
-            file.write_all(b"some bytes")?;
-            Err(io::Error::other("disk full"))
-        });
+        let result = write_via(
+            &original,
+            |file| {
+                file.write_all(b"some bytes")?;
+                Err(io::Error::other("disk full"))
+            },
+            Fingerprint::of,
+        );
         assert!(result.is_err());
         assert_eq!(listing(dir.path()), before);
+    }
+
+    #[test]
+    fn placed_file_without_fingerprint_is_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        let original = dir.path().join("shot.jpg");
+        fs::write(&original, b"x").unwrap();
+        let written = write_via(
+            &original,
+            |file| file.write_all(b"png bytes"),
+            |_| Err(io::Error::other("cannot read")),
+        )
+        .expect("a placed file is a save");
+        assert_eq!(written.output, dir.path().join("shot (edited).png"));
+        assert_eq!(fs::read(&written.output).unwrap(), b"png bytes");
+        assert!(written.fingerprint.is_none());
+    }
+
+    #[test]
+    fn written_has_the_placed_file_fingerprint() {
+        let dir = tempfile::tempdir().unwrap();
+        let original = dir.path().join("shot.jpg");
+        fs::write(&original, b"x").unwrap();
+        let written = write_png_next_to(&original, b"png bytes").unwrap();
+        assert_eq!(
+            written.fingerprint,
+            Some(Fingerprint::of(&written.output).unwrap())
+        );
     }
 
     #[test]
