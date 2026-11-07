@@ -74,7 +74,9 @@ use crate::ui::{ActivityRow, Icons, PocketIsland};
 
 #[cfg(target_os = "linux")]
 use crate::drag;
-use add::{AddPlan, Entry, Failure, Print, SavedPrints, plan_new, saved_content, store};
+use add::{
+    AddPlan, Entry, Failure, Print, SavedPrints, all_stored, plan_new, saved_content, store,
+};
 use clip::ClipController;
 use clip_view::{ClipView, set_rows_in_place, view_index};
 use geometry::{
@@ -2544,10 +2546,16 @@ impl PocketController {
 
     /// Adds a PNG picture from `bytes`, as dropping it on the island would,
     /// and keeps the island open for `pin_open_for` to show it. A picture
-    /// the Pocket already saved is skipped silently.
-    pub fn add_png(&self, bytes: Vec<u8>, pin_open_for: Duration) {
-        self.add_dropped(Dropped::Image { bytes, ext: "png" });
-        self.pin_until.set(Some(Instant::now() + pin_open_for));
+    /// the Pocket already saved is skipped silently. Returns whether the
+    /// picture is in the Pocket afterwards (stored now, or already held);
+    /// `false` when it could not be stored, which the Pocket's own toast
+    /// says.
+    pub fn add_png(&self, bytes: Vec<u8>, pin_open_for: Duration) -> bool {
+        let added = self.add_dropped(Dropped::Image { bytes, ext: "png" });
+        if added {
+            self.pin_until.set(Some(Instant::now() + pin_open_for));
+        }
+        added
     }
 
     /// The files vento wrote itself lately. Mark a file written into the
@@ -2562,8 +2570,9 @@ impl PocketController {
     /// text, links or images it already saved, are skipped silently;
     /// anything that fails is reported in a toast. Kept copies are made on a
     /// worker thread and added when done; each drop runs its own job, so
-    /// drops keep working meanwhile.
-    fn add_dropped(&self, d: Dropped) {
+    /// drops keep working meanwhile. Returns `false` when what was stored
+    /// here and now failed (copies, made later, count as added).
+    fn add_dropped(&self, d: Dropped) -> bool {
         let keep_copies = self.settings.borrow().pocket_keep_copies;
         let (plan, print, held) = {
             let pocket = self.pocket.borrow();
@@ -2581,11 +2590,18 @@ impl PocketController {
             (plan, print, held)
         };
         match plan {
-            _ if held => debug!("pocket already holds this content"),
-            AddPlan::Copies(paths) if paths.is_empty() => {}
-            AddPlan::Copies(paths) => self.spawn_copies(paths),
+            _ if held => {
+                debug!("pocket already holds this content");
+                true
+            }
+            AddPlan::Copies(paths) if paths.is_empty() => true,
+            AddPlan::Copies(paths) => {
+                self.spawn_copies(paths);
+                true
+            }
             plan => {
                 let (entries, errors) = store(plan, &pocket_dir());
+                let stored = all_stored(&entries, &errors);
                 if let Some(print) = print {
                     let mut prints = self.saved_prints.borrow_mut();
                     for (path, _, _) in &entries {
@@ -2593,6 +2609,7 @@ impl PocketController {
                     }
                 }
                 self.finish_add(entries, &errors);
+                stored
             }
         }
     }

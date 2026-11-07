@@ -76,6 +76,26 @@ pub(super) fn after_export(to: SaveTo, exported: Result<Vec<u8>, ExportError>) -
     }
 }
 
+/// How a save ends for the window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum SaveEnd {
+    /// The picture is in the Pocket or next to the original: the window
+    /// closes.
+    Close,
+    /// It is nowhere: the window stays open with its edits.
+    Stay,
+}
+
+/// How a save ends once the Pocket or the folder has `stored` the picture,
+/// or not: only a stored picture lets the edits go.
+pub(super) fn save_end(stored: bool) -> SaveEnd {
+    if stored {
+        SaveEnd::Close
+    } else {
+        SaveEnd::Stay
+    }
+}
+
 /// Toast text for a picture that could not be flattened.
 fn export_error_text(error: &ExportError) -> String {
     match error {
@@ -170,6 +190,7 @@ impl MarkupView {
         }
         self.window.set_popup(0);
         self.window.set_save_error("".into());
+        self.save_error_unseen.set(false);
         let picture = self.renderer.borrow().picture().clone();
         let doc = self.doc.borrow().clone();
         let id = self.id;
@@ -216,8 +237,11 @@ impl MarkupView {
                 self.save_ended();
             }
             AfterExport::Pocket(png) => {
-                self.ctx.pocket.add_png(png, POCKET_CONFIRM);
-                self.close_now();
+                // A Pocket that could not store it has toasted why.
+                match save_end(self.ctx.pocket.add_png(png, POCKET_CONFIRM)) {
+                    SaveEnd::Close => self.close_now(),
+                    SaveEnd::Stay => self.save_ended(),
+                }
             }
             AfterExport::NextTo(png) => {
                 let own = self.ctx.pocket.own_writes();
@@ -248,13 +272,17 @@ impl MarkupView {
         if self.closed.get() {
             return;
         }
-        if ok {
+        if save_end(ok) == SaveEnd::Close {
             self.close_now();
             return;
         }
         self.window
             .set_save_error(tr("Can't save in this folder").into());
-        if !self.close_pending.get() {
+        if self.close_pending.get() {
+            // The closing question comes first; the Save menu says it the
+            // next time it opens.
+            self.save_error_unseen.set(true);
+        } else {
             self.window.set_popup(3);
         }
         self.save_ended();
@@ -353,6 +381,15 @@ mod tests {
         let names: Vec<_> = fs::read_dir(dir.path()).unwrap().collect();
         assert_eq!(names.len(), 1);
         assert_eq!(fs::read(&original).unwrap(), b"original bytes");
+    }
+
+    #[test]
+    fn only_a_stored_picture_closes_the_window() {
+        // The Pocket stored it (or held it already), or the copy was written.
+        assert_eq!(save_end(true), SaveEnd::Close);
+        // The Pocket could not store it, or the folder refused the copy:
+        // the window keeps its edits.
+        assert_eq!(save_end(false), SaveEnd::Stay);
     }
 
     #[test]

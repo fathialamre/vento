@@ -214,9 +214,30 @@ pub(super) fn store(plan: AddPlan, dir: &Path) -> (Vec<Entry>, Vec<Failure>) {
     }
 }
 
+/// Whether what [`store`] did leaves everything in the Pocket: something
+/// to add and no part failed.
+pub(super) fn all_stored(entries: &[Entry], errors: &[Failure]) -> bool {
+    !entries.is_empty() && errors.is_empty()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_picture_the_pocket_cannot_store_is_not_stored() {
+        let d = tempfile::tempdir().unwrap();
+        let png = b"\x89PNG\r\n\x1a\n".to_vec();
+        let plan = || AddPlan::SaveImage(png.clone(), "png");
+        let (entries, errors) = store(plan(), d.path());
+        assert!(all_stored(&entries, &errors));
+        // A file where the Pocket's folder should be: nothing can be saved.
+        let blocked = d.path().join("blocked");
+        fs::write(&blocked, b"").unwrap();
+        let (entries, errors) = store(plan(), &blocked);
+        assert!(!all_stored(&entries, &errors));
+        assert!(entries.is_empty() && !errors.is_empty());
+    }
 
     #[test]
     fn files_are_references_by_default() {

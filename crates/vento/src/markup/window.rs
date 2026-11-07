@@ -186,6 +186,9 @@ pub struct MarkupView {
     /// The window was asked to close while a save ran: the question (or
     /// the close) follows when the save has ended.
     close_pending: Cell<bool>,
+    /// The Save menu holds a failed save's error that it has not shown yet
+    /// (the closing question came first).
+    save_error_unseen: Cell<bool>,
     resize_timer: Timer,
     closed: Cell<bool>,
     ctx: ViewCtx,
@@ -248,6 +251,7 @@ impl MarkupView {
             answer: RefCell::new(None),
             saving: Cell::new(false),
             close_pending: Cell::new(false),
+            save_error_unseen: Cell::new(false),
             resize_timer: Timer::default(),
             closed: Cell::new(false),
             ctx,
@@ -902,8 +906,9 @@ impl MarkupView {
         self.commit_text();
         self.end_drag();
         let open = self.window.get_popup() == 3;
-        if !open {
-            // What a failed save said is old news once the menu opens anew.
+        // What a failed save said is old news once the menu opens anew,
+        // unless the menu has not shown it yet.
+        if !open && !self.save_error_unseen.replace(false) {
             self.window.set_save_error("".into());
         }
         self.window.set_popup(if open { 0 } else { 3 });
