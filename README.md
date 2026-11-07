@@ -189,9 +189,10 @@ files, like the wheel itself; turn it off with **Shake to open** in the
 ## The actions
 
 The wheel shows **Pocket, Copy, Move, Copy path** and **Terminal** at first.
-**Copy to, Archive, Convert, Info, PDF, Rename** and **Share** are off until you switch them
+**Copy to, Archive, Convert, Info, PDF, Rename, Share** and **Markup** are off until you switch them
 on in the **Wheel** page of the Settings window, where you can also change the
-order.
+order. The wheel holds 12 actions, so to switch one on when 12 are showing, turn
+another one off first.
 
 ### Pocket
 
@@ -270,6 +271,46 @@ Vento reads the picture itself, not the file name, so a `.png` that is really a
 JPEG still works. Photos stay upright, colours are kept, and transparent areas
 become white when you pick JPEG or BMP. Vento never overwrites a file (you get
 `photo (2).jpg` instead), and **Undo** moves what it made to the Trash.
+
+### Markup *(off at first)*
+
+Draws on a picture, on macOS, Windows and Linux. Drag an image and let go on
+**Markup**: a window opens with the picture. You can also open any screenshot in it
+from the [Screenshots](#screenshots) card or tab, whether or not Markup is on
+the wheel. Drop several images and the first one opens. The cell is dimmed when
+nothing you are dragging looks like a picture.
+
+Pick a tool along the top: **Select** (click a mark to move, resize or delete
+it), **Crop**, **Brush**, **Arrow**, **Box**, **Circle**, **Line**, **Step** (numbered badges: 1, 2,
+3…), **Text** (Arabic joins and reads right to left) and **Blur**, which turns
+an area into flat blocks so an email or a name cannot be read back, even from
+the saved file. **Brush** has five kinds: Pen, Marker, Highlighter, Pencil and
+Neon; click it again to choose. There are three line widths, and the **Colour**
+button opens a colour wheel with Brightness, Opacity, a Hex field and an
+eyedropper that picks a colour from the picture, beside your four most recent
+colours. **Undo** and **Redo** (⌘Z, ⇧⌘Z, or Ctrl+Z and Ctrl+Shift+Z on Windows and Linux)
+cover every change.
+
+**Background** puts the picture on a soft backdrop. Press **Random background**
+for a new one every time, or pick one of seven (Sunset, Sky, Ocean, Peach,
+Pastel, Graphite, Vento), then set the padding, the corners, the shadow and the
+shape (Auto, 16:9, 1:1 or 4:3). What the window shows is what is saved.
+
+Nothing is written until you press **Save**, which offers three choices:
+
+- **Add to Pocket** adds the picture to the Pocket, ready to drag out of the
+  island into a chat or a mail.
+- **Save next to the original** writes a new file in the same folder
+  (`screenshot (edited).png`). The notice has **Undo**, which moves it to the
+  Trash. If the folder cannot be written, the menu says so and offers **Add to
+  Pocket** instead.
+- **Discard edits** closes the window and writes nothing.
+
+The original is never changed. The result is always a PNG with no location or
+camera details from the original, and Vento never overwrites a file (you get
+`screenshot (edited) (2).png` instead). Closing a window with edits asks first. The
+window remembers your tool, brush, colour, widths and Background choices for
+next time.
 
 ### PDF *(off at first)*
 
@@ -471,6 +512,8 @@ Screenshots folder in your Pictures folder (created if missing). A **card** then
 island for each new screenshot: drag the picture anywhere, or **Copy**, **Copy text** (the text found in it; macOS 14+, or
 Tesseract on Linux), **Pocket**, **Move to Trash** (**Undo** for about 5 seconds).
 It closes after 2 to 8 seconds, not while the pointer is on it. <!-- screenshot: card -->
+
+The pencil button beside **Move to Trash** opens the screenshot in [Markup](#markup-off-at-first), here and in the tab below.
 
 The **Screenshots** tab, beside Clipboard and Pocket, lists the last 7 days (up
 to 60) by day, with a closer look and **Show in Finder**. <!-- screenshot: tab -->

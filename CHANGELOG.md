@@ -6,11 +6,19 @@ All notable changes to Vento are listed here, newest first. The format follows
 
 The What's new window reads this file. Every entry starts with the key of the
 feature it belongs to, then a colon (`Wheel`, `Move`, `Pocket`, `Clipboard`,
-`Copy from screen`, `Convert`, `PDF Pages`, `Archive`, `Info`, `Share`,
+`Copy from screen`, `Convert`, `Markup`, `PDF Pages`, `Archive`, `Info`, `Share`,
 `Keep Awake`, `Updates`, `Settings`, `Welcome`); an entry with no known key
 applies everywhere. An entry may end with where to find it, as a sentence
 such as `Settings → About.` The Arabic text is in `CHANGELOG.ar.md`, with the
 same versions and the same keys.
+
+## [Unreleased]
+
+### Added
+- Markup: The Markup action draws on a picture: arrows, boxes, circles, lines, numbered steps, text, and brushes in five kinds, with a colour wheel and an eyedropper. Blur turns an area into flat blocks that cannot be read back. Settings → Wheel.
+- Markup: Put the picture on a soft background, with a new random one at every press. Save the result to the Pocket, or as a new PNG next to the original with Undo; the original is never changed.
+- Markup: Open a screenshot in Markup with the pencil button beside Trash, on its card and in the Screenshots tab.
+- Wheel: The wheel holds 12 actions, so to switch another on when 12 are showing, turn one off first. Settings → Wheel.
 
 ## [0.3.1] - 2026-11-05
 
