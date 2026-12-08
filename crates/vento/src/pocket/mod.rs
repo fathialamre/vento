@@ -811,6 +811,8 @@ pub struct PocketController {
     news: RefCell<News>,
     /// The news last given to the window; `None` while it shows none.
     news_view: RefCell<Option<NewsView>>,
+    /// The still copies of the island on the other screens (Every screen).
+    copies: copies::CopyIslands,
     /// What the paused pill's Resume runs: vento resumes.
     on_resume: RefCell<Option<Box<dyn Fn()>>>,
     /// What learns whether the island is the virtual one, when that changes.
@@ -881,7 +883,7 @@ impl PocketController {
         };
         let (clip_platform, clip_settings) = (platform.clone(), settings.clone());
         let controller = Rc::new_cyclic(|this| Self {
-            platform,
+            platform: platform.clone(),
             settings,
             toast,
             window,
@@ -956,6 +958,7 @@ impl PocketController {
             slot_kept: Cell::new(true),
             news: RefCell::new(News::default()),
             news_view: RefCell::new(None),
+            copies: copies::CopyIslands::new(platform),
             on_resume: RefCell::new(None),
             on_virtual: RefCell::new(None),
             activity: Cell::new(false),
@@ -2369,6 +2372,7 @@ impl PocketController {
         };
         *self.homes.borrow_mut() = homes;
         let Some(home) = home else {
+            self.sync_copies(None);
             return;
         };
         if self.drawn.replace(drawn) != drawn {
@@ -2383,9 +2387,27 @@ impl PocketController {
         };
         if self.home.get() != Some(home) || spot_moved && self.virtual_spot(&home).is_some() {
             debug!("pocket home is now {home:?}, {:?}", self.spot.get());
+            let leaving = self.home.get().map(|h| screen_key(&h.screen));
             self.home.set(Some(home));
+            if leaving.is_some_and(|k| k != screen_key(&home.screen)) {
+                // The island leaves a screen: its copy is up there first,
+                // and the screen it goes to keeps its own until the live
+                // window is placed, so neither blinks empty.
+                self.sync_copies(Some(""));
+            }
             self.apply_home(&home);
         }
+        self.sync_copies(Some(&screen_key(&home.screen)));
+    }
+
+    /// Makes the copies match the screens that show one with the live
+    /// island on `live` (`None`: none; `Some("")`: on no screen, so every
+    /// screen has one).
+    fn sync_copies(&self, live: Option<&str>) {
+        let copies = live.map_or_else(Vec::new, |key| {
+            follow::copy_homes(follow_choice(self.screens.get()), &self.homes.borrow(), key)
+        });
+        self.copies.sync(&copies);
     }
 
     /// The grip of the open virtual island is pressed: a drag starts from
@@ -3262,6 +3284,7 @@ impl PocketController {
         if self.window.get_reduce_motion() != reduced {
             self.window.set_reduce_motion(reduced);
         }
+        self.copies.set_reduce_motion(reduced);
     }
 
     /// Waits one period for the next shimmer moment, or stops waiting: the
@@ -3300,6 +3323,8 @@ impl PocketController {
             let w = &self.window;
             w.set_shimmer_style(shimmer_index(c.style));
             w.set_shimmer_id(w.get_shimmer_id().wrapping_add(1).max(1));
+            self.copies.shimmer(shimmer_index(c.style));
+            self.copies.play_shimmer();
         }
         self.arm_shimmer();
     }
@@ -3379,6 +3404,17 @@ impl PocketController {
         if self.window.get_notch_news() != on {
             self.window.set_notch_news(on);
         }
+        self.copy_news(on);
+    }
+
+    /// Gives the copies the news the window shows on the wings (`on`),
+    /// without its button: a copy never has one.
+    fn copy_news(&self, on: bool) {
+        let view = self.news_view.borrow().clone().map(|mut v| {
+            v.button_text = None;
+            v
+        });
+        self.copies.show_news(on, view.as_ref());
     }
 
     /// Tells the window whether the circle's news pill rests as the round
@@ -3443,6 +3479,7 @@ impl PocketController {
         }
         let now_shown = view.is_some();
         let was_shown = self.news_view.replace(view).is_some();
+        self.copy_news(self.window.get_notch_news());
         // News over, the next shimmer moment waits a whole period.
         if rearm_on_news_end(was_shown, now_shown) {
             self.arm_shimmer();

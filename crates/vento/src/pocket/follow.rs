@@ -138,8 +138,6 @@ impl Settle {
 
 /// The homes that show a still copy: with All and a real notch somewhere,
 /// every screen but the live island's, each with a notch.
-// Task 5 wires the copies in and removes this allowance.
-#[allow(dead_code)]
 pub(super) fn copy_homes(
     choice: IslandScreens,
     homes: &[IslandHome],
@@ -152,6 +150,15 @@ pub(super) fn copy_homes(
         .iter()
         .filter(|h| screen_key(&h.screen) != live_key)
         .map(drawn_notch)
+        .collect()
+}
+
+/// The screens that show a copy: the keys of [`copy_homes`].
+#[cfg(test)]
+fn wanted_copies(choice: IslandScreens, homes: &[IslandHome], live_key: &str) -> Vec<String> {
+    copy_homes(choice, homes, live_key)
+        .iter()
+        .map(|h| screen_key(&h.screen))
         .collect()
 }
 
@@ -310,6 +317,34 @@ mod tests {
         assert_eq!(s.observe(Some(&h), &m, t0), None);
         assert_eq!(s.observe(Some(&h), &m, t0 + ms(199)), None);
         assert_eq!(s.observe(Some(&h), &m, t0 + ms(200)), Some(h));
+    }
+
+    #[test]
+    fn copies_none_for_notch_and_pointer() {
+        let homes = [mac(), hp()];
+        for c in [IslandScreens::Notch, IslandScreens::Pointer] {
+            assert!(wanted_copies(c, &homes, &mac_key()).is_empty());
+            assert!(wanted_copies(c, &homes, &hp_key()).is_empty());
+        }
+    }
+
+    #[test]
+    fn copies_none_without_real_notch() {
+        let plain = [home(0.0, 1000.0, false), home(1000.0, 1000.0, false)];
+        assert!(wanted_copies(IslandScreens::All, &plain, "x").is_empty());
+    }
+
+    #[test]
+    fn copies_follow_live() {
+        let homes = [mac(), hp()];
+        assert_eq!(
+            wanted_copies(IslandScreens::All, &homes, &hp_key()),
+            vec![mac_key()]
+        );
+        assert_eq!(
+            wanted_copies(IslandScreens::All, &homes, &mac_key()),
+            vec![hp_key()]
+        );
     }
 
     #[test]

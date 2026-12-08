@@ -41,8 +41,6 @@ struct CopyWindow {
 }
 
 /// The copies of the island on the other screens.
-// Used from the controller's wiring.
-#[allow(dead_code)]
 pub(super) struct CopyIslands {
     platform: Rc<dyn Platform>,
     copies: RefCell<Vec<CopyWindow>>,
@@ -51,9 +49,10 @@ pub(super) struct CopyIslands {
     news: RefCell<Option<NewsView>>,
     shimmer_style: Cell<i32>,
     shimmer_id: Cell<i32>,
+    /// Whether motion is reduced, as the live island has it.
+    reduce_motion: Cell<bool>,
 }
 
-#[allow(dead_code)] // used from the controller's wiring
 impl CopyIslands {
     pub fn new(platform: Rc<dyn Platform>) -> Self {
         Self {
@@ -63,6 +62,7 @@ impl CopyIslands {
             news: RefCell::new(None),
             shimmer_style: Cell::new(0),
             shimmer_id: Cell::new(0),
+            reduce_motion: Cell::new(false),
         }
     }
 
@@ -134,6 +134,19 @@ impl CopyIslands {
         }
     }
 
+    /// Tells the copies whether motion is reduced, only when that changes.
+    pub fn set_reduce_motion(&self, reduced: bool) {
+        if self.reduce_motion.replace(reduced) == reduced {
+            return;
+        }
+        for copy in self.copies.borrow().iter() {
+            copy.window.set_reduce_motion(reduced);
+        }
+    }
+
+    // Unused: the move closes a copy through `sync`. Kept for a copy that
+    // should hide over a full screen app on its own screen (not built).
+    #[allow(dead_code)]
     /// Hides the copy on the screen `key` without closing it.
     pub fn hide_for(&self, key: &str) {
         if let Some(copy) = self.copies.borrow().iter().find(|c| c.key == key)
@@ -143,6 +156,8 @@ impl CopyIslands {
         }
     }
 
+    // Unused, as `hide_for`.
+    #[allow(dead_code)]
     /// Shows the copy on the screen `key` again.
     pub fn show_for(&self, key: &str) {
         if let Some(copy) = self.copies.borrow().iter().find(|c| c.key == key) {
@@ -178,6 +193,7 @@ impl CopyIslands {
         self.place(&window, home);
         self.apply_news(&window);
         self.apply_shimmer(&window);
+        window.set_reduce_motion(self.reduce_motion.get());
         if let Err(e) = window.show() {
             warn!("cannot show a copy of the island: {e}");
             return None;
