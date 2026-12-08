@@ -35,7 +35,7 @@ fn plan_sync(have: &[String], want: &[String]) -> (Vec<String>, Vec<String>) {
 }
 
 /// One copy: its window, and the screen it sits on.
-struct Copy {
+struct CopyWindow {
     key: String,
     window: IslandCopy,
 }
@@ -45,7 +45,7 @@ struct Copy {
 #[allow(dead_code)]
 pub(super) struct CopyIslands {
     platform: Rc<dyn Platform>,
-    copies: RefCell<Vec<Copy>>,
+    copies: RefCell<Vec<CopyWindow>>,
     /// What the copies show, kept for a copy made later.
     news_on: Cell<bool>,
     news: RefCell<Option<NewsView>>,
@@ -145,10 +145,14 @@ impl CopyIslands {
 
     /// Shows the copy on the screen `key` again.
     pub fn show_for(&self, key: &str) {
-        if let Some(copy) = self.copies.borrow().iter().find(|c| c.key == key)
-            && let Err(e) = copy.window.show()
-        {
-            warn!("cannot show a copy of the island: {e}");
+        if let Some(copy) = self.copies.borrow().iter().find(|c| c.key == key) {
+            if let Err(e) = copy.window.show() {
+                warn!("cannot show a copy of the island: {e}");
+                return;
+            }
+            // A hidden window may come back as a new native one: it gets
+            // its overlay settings again, which cost nothing if kept.
+            self.set_up_native(&copy.window);
         }
     }
 
@@ -159,7 +163,7 @@ impl CopyIslands {
 
     /// Makes the window of the copy on `key`'s screen: shown, floating over
     /// the menu bar, never key, keeping its frame, taking no pointer.
-    fn make(&self, key: &str, home: &IslandHome) -> Option<Copy> {
+    fn make(&self, key: &str, home: &IslandHome) -> Option<CopyWindow> {
         let window = match IslandCopy::new() {
             Ok(w) => w,
             Err(e) => {
@@ -178,6 +182,20 @@ impl CopyIslands {
             warn!("cannot show a copy of the island: {e}");
             return None;
         }
+        self.set_up_native(&window);
+        // Placed again now the native window exists.
+        self.place(&window, home);
+        debug!("copy of the island made on {key}");
+        Some(CopyWindow {
+            key: key.to_string(),
+            window,
+        })
+    }
+
+    /// Floats the copy's native window over the menu bar, keeps it from
+    /// taking key focus, keeps its frame, and has it take no pointer. Run
+    /// after every show, as the native window may be a new one.
+    fn set_up_native(&self, window: &IslandCopy) {
         match window.window().window_handle().window_handle() {
             Ok(handle) => {
                 let raw = handle.as_raw();
@@ -196,13 +214,6 @@ impl CopyIslands {
             }
             Err(e) => warn!("a copy of the island has no native window: {e}"),
         }
-        // Placed again now the native window exists.
-        self.place(&window, home);
-        debug!("copy of the island made on {key}");
-        Some(Copy {
-            key: key.to_string(),
-            window,
-        })
     }
 
     /// Sizes the copy for `home` and puts it where its island belongs: the
