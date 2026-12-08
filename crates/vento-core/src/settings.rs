@@ -231,7 +231,9 @@ fn lenient_shape<'de, D: serde::Deserializer<'de>>(d: D) -> Result<IslandShape, 
     })
 }
 
-/// Which screens the virtual island shows on.
+/// Which screens the notch island shows on, while a screen with a notch is
+/// connected: there only, the one the pointer is on, or that one and a still
+/// copy on every other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum IslandScreens {
@@ -402,7 +404,7 @@ pub struct Settings {
     pub island_places: BTreeMap<String, ScreenPlace>,
     /// How the virtual island looks while it rests.
     pub island_shape: IslandShape,
-    /// Which screens the virtual island shows on.
+    /// Which screens the notch island shows on (see [`IslandScreens`]).
     pub island_screens: IslandScreens,
     /// How solid the virtual island is while resting, in percent (100 =
     /// solid), from [`GLASS_MIN`] to [`GLASS_MAX`] in steps of [`GLASS_STEP`].
