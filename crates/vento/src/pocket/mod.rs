@@ -57,8 +57,8 @@ use vento_core::news::{Stage, Tone};
 use vento_core::pocket::{ItemSource, Pocket, PocketItem, pocket_dir, pocket_path};
 use vento_core::pocket_zone::{IslandState, Presence};
 use vento_core::settings::{
-    IslandMode, IslandPlace, IslandShape, IslandSpot, PocketView, Settings, ShimmerEvery,
-    ShimmerStyle,
+    IslandMode, IslandPlace, IslandScreens, IslandShape, IslandSpot, PocketView, Settings,
+    ShimmerEvery, ShimmerStyle,
 };
 use vento_core::shimmer::{AWAY_AFTER, MomentConditions, moment_allowed, motion_reduced};
 use vento_core::trigger::InputSample;
@@ -77,6 +77,7 @@ use crate::drag;
 use add::{AddPlan, Entry, Failure, Print, SavedPrints, plan_new, saved_content, store};
 use clip::ClipController;
 use clip_view::{ClipView, set_rows_in_place, view_index};
+use follow::{FollowBlock, Settle, has_real_notch, may_follow, screen_at};
 use geometry::{
     Frames, NewsRects, VirtualSpot, drag_spot, frames, hits, hold, home_at, hover_event,
     interactive_rects, island_inputs, screen_key, virtual_frames, virtual_mid_x, window_frame,
@@ -302,6 +303,52 @@ fn home_for(
     key.filter(|_| virtual_here)
         .and_then(|key| geometry::home_by_key(homes, key))
         .or(fallback)
+}
+
+/// The live island's home, and whether its notch is drawn: where it follows
+/// the pointer (`choice` other than the notch screen, with a real notch
+/// connected), the screen `wanted` (see [`follow::follow_target`]);
+/// otherwise [`home_for`]'s, so the notch screen choice keeps today's home.
+fn resolve_home(
+    choice: IslandScreens,
+    homes: &[IslandHome],
+    wanted: Option<&str>,
+    mode: IslandMode,
+    key: Option<&str>,
+    fallback: Option<IslandHome>,
+    supported: bool,
+) -> (Option<IslandHome>, bool) {
+    let target = match choice {
+        IslandScreens::Notch => None,
+        _ => follow::follow_target(choice, homes, wanted),
+    };
+    match target {
+        Some(t) => (Some(t.home), t.drawn),
+        None => (home_for(mode, homes, key, fallback, supported), false),
+    }
+}
+
+/// The screens choice that takes effect: on macOS the one in the settings;
+/// elsewhere the notch screen, so nothing follows the pointer.
+fn follow_choice(screens: IslandScreens) -> IslandScreens {
+    if cfg!(target_os = "macos") {
+        screens
+    } else {
+        IslandScreens::Notch
+    }
+}
+
+/// Whether the drawn notch hides: it is drawn (`drawn`) and the front
+/// window (`front`) fills its `screen`, to within a point, as an app's full
+/// screen does. A real notch never hides; it covers a camera.
+fn drawn_hidden(drawn: bool, front: Option<Rect>, screen: Rect) -> bool {
+    drawn
+        && front.is_some_and(|f| {
+            f.x <= screen.x + 1.0
+                && f.y <= screen.y + 1.0
+                && f.x + f.w >= screen.x + screen.w - 1.0
+                && f.y + f.h >= screen.y + screen.h - 1.0
+        })
 }
 
 /// The key of the screen the island is on, as [`home_for`] finds its home
@@ -701,6 +748,24 @@ pub struct PocketController {
     follows_frames: bool,
     /// Every screen's home, as last read (on a rehome and as a drag starts).
     homes: RefCell<Vec<IslandHome>>,
+    /// Which screens the island shows on, in the settings.
+    screens: Cell<IslandScreens>,
+    /// The key of the screen the live island should be on, once the pointer
+    /// has rested there; `None` for the notched screen.
+    wanted: RefCell<Option<String>>,
+    /// Waits for the pointer to rest on another screen.
+    settle: RefCell<Settle>,
+    /// The live island's notch is drawn: its screen has none.
+    drawn: Cell<bool>,
+    /// The front window fills the drawn notch's screen; asked at most every
+    /// [`FRONT_CHECK`], and only while the notch is drawn.
+    full_front: Cell<bool>,
+    /// When the front window was last asked about for the drawn notch;
+    /// `None` to ask at the next sample.
+    full_checked: Cell<Option<Instant>>,
+    /// When the island last showed, hid, opened or closed: it follows the
+    /// pointer only once that has finished animating.
+    presented_at: Cell<Option<Instant>>,
     /// What saves the island's place once it is dropped.
     on_place_dropped: RefCell<Option<OnPlaceDropped>>,
     /// The island is saving its own place: the change that comes back from
@@ -776,7 +841,7 @@ impl PocketController {
         let kinds = Kinds::new(&window);
         let clip_view = ClipView::new(&window);
         let shots_view = ShotsView::new(&window);
-        let (pocket_view, mode, shape, glass, jobs_on) = {
+        let (pocket_view, mode, shape, glass, jobs_on, screens) = {
             let s = settings.borrow();
             (
                 s.pocket_view,
@@ -784,6 +849,7 @@ impl PocketController {
                 s.island_shape,
                 s.island_glass,
                 s.island_jobs,
+                s.island_screens,
             )
         };
         window.set_glass(glass_alpha(glass));
@@ -792,17 +858,21 @@ impl PocketController {
         window.set_activity_rows(ModelRc::from(activity_model.clone()));
         let homes = platform.island_homes();
         let follows_frames = platform.cursor().is_some();
-        let (home, spot) = {
+        // On start the island following the pointer is on the notched
+        // screen, as for the notch screen choice.
+        let (home, drawn, spot) = {
             let s = settings.borrow();
-            let home = home_for(
-                mode,
+            let (home, drawn) = resolve_home(
+                follow_choice(screens),
                 &homes,
+                None,
+                mode,
                 s.island_screen.as_deref(),
                 platform.pocket_home(),
                 platform.virtual_island_supported(),
             );
             let key = home.map(|h| screen_key(&h.screen));
-            (home, s.island_spot(key.as_deref()))
+            (home, drawn, s.island_spot(key.as_deref()))
         };
         let (clip_platform, clip_settings) = (platform.clone(), settings.clone());
         let controller = Rc::new_cyclic(|this| Self {
@@ -858,6 +928,13 @@ impl PocketController {
             drag_frame: Timer::default(),
             follows_frames,
             homes: RefCell::new(homes),
+            screens: Cell::new(screens),
+            wanted: RefCell::new(None),
+            settle: RefCell::new(Settle::new()),
+            drawn: Cell::new(drawn),
+            full_front: Cell::new(false),
+            full_checked: Cell::new(None),
+            presented_at: Cell::new(None),
             on_place_dropped: RefCell::new(None),
             saving_place: Cell::new(false),
             shape: Cell::new(shape),
@@ -1649,6 +1726,12 @@ impl PocketController {
         let visible = self.island_frames().map_or(self.has_content(), |f| {
             f.virtual_island || shows_window(self.has_content(), news_up, f.notch_style)
         });
+        self.settle_into(visible)
+    }
+
+    /// Drops straight to resting, collapsed when `visible` and hidden
+    /// without, as [`settle_now`](Self::settle_now) does.
+    fn settle_into(&self, visible: bool) -> Presence {
         let before = self.island.borrow().presence();
         let after = self.island.borrow_mut().settle(visible);
         self.pin_until.set(None);
@@ -1851,6 +1934,7 @@ impl PocketController {
             self.close_card();
             self.close_activity();
         }
+        self.follow_pointer(sample.cursor, now);
         let Some(home) = self.home.get() else {
             return;
         };
@@ -1897,6 +1981,15 @@ impl PocketController {
             self.hover_blocked.set(true);
         }
         if taken {
+            return;
+        }
+        // The drawn notch hides in an app's full screen on its screen; a
+        // drag still brings it out.
+        if self.full_screen_front(&home, now) && !dragging {
+            if self.island.borrow().presence() != Presence::Hidden {
+                debug!("pocket drawn notch hides for a full screen app");
+                self.settle_into(false);
+            }
             return;
         }
         let circle = self.circle_virtual(&home);
@@ -2099,6 +2192,99 @@ impl PocketController {
         }
     }
 
+    /// Moves the live island to the screen the pointer has rested on for
+    /// [`follow::FOLLOW_SETTLE`], where it follows the pointer (a real
+    /// notch connected) and nothing holds it where it is. Costs one check
+    /// with the notch screen choice.
+    fn follow_pointer(&self, cursor: Point, now: Instant) {
+        if follow_choice(self.screens.get()) == IslandScreens::Notch {
+            return;
+        }
+        let rested = {
+            let homes = self.homes.borrow();
+            if !has_real_notch(&homes) {
+                return;
+            }
+            let Some(current) = self.live_key() else {
+                return;
+            };
+            let key = screen_at(&homes, cursor).map(|i| screen_key(&homes[i].screen));
+            self.settle
+                .borrow_mut()
+                .observe(key.as_deref(), &current, now)
+        };
+        let Some(key) = rested else {
+            return;
+        };
+        let block = self.follow_block();
+        if !may_follow(block) {
+            debug!("pocket stays for now: {block:?}");
+            return;
+        }
+        debug!("pocket follows the pointer to {key}");
+        *self.wanted.borrow_mut() = Some(key);
+        self.rehome();
+    }
+
+    /// What holds the live island where it is now, with the cursor and the
+    /// drag of the latest sample.
+    fn follow_block(&self) -> FollowBlock {
+        let cursor = self.last_seen.get().map(|(p, _)| p);
+        let dragging = self.was_dragging.get();
+        let presence = self.island.borrow().presence();
+        let at = cursor.zip(self.island_frames());
+        let button_up = self.card.is_up()
+            || self
+                .news_view
+                .borrow()
+                .as_ref()
+                .is_some_and(|v| v.stage == Stage::Result && v.button_text.is_some());
+        let drag_over = self.drop_box.get()
+            || dragging
+                && at.is_some_and(|(c, f)| {
+                    hits(&f, presence, self.news_rects(&f).as_ref(), None, c)
+                });
+        let now = Instant::now();
+        let animating = self.shrink_timer.running()
+            || self
+                .presented_at
+                .get()
+                .is_some_and(|t| now.saturating_duration_since(t) < SHRINK_DELAY);
+        FollowBlock {
+            open: self.expanded(),
+            button_up,
+            pointer_in: at.is_some_and(|(c, f)| geometry::contains(&f.zone, c)),
+            drag_over,
+            animating,
+        }
+    }
+
+    /// The key of the screen the live island is on; `None` with no home.
+    fn live_key(&self) -> Option<String> {
+        self.home.get().map(|h| screen_key(&h.screen))
+    }
+
+    /// Whether the front window fills the screen of the drawn notch at
+    /// `home`, asked at most every [`FRONT_CHECK`] and only while the notch
+    /// is drawn (see [`drawn_hidden`]).
+    fn full_screen_front(&self, home: &IslandHome, now: Instant) -> bool {
+        if !self.drawn.get() {
+            return false;
+        }
+        if self
+            .full_checked
+            .get()
+            .is_none_or(|t| now.saturating_duration_since(t) >= FRONT_CHECK)
+        {
+            self.full_checked.set(Some(now));
+            let full = drawn_hidden(true, self.platform.front_window_frame(), home.screen);
+            if self.full_front.replace(full) != full {
+                debug!("pocket front window fills the drawn notch's screen: {full}");
+            }
+        }
+        self.full_front.get()
+    }
+
     /// Turns the drop box of the island by the clock on or off. On, it shows
     /// the Pocket, only where to drop. Off with no drop to show (the drag
     /// ended elsewhere), the island goes back at once rather than growing
@@ -2132,28 +2318,54 @@ impl PocketController {
     }
 
     /// Re-reads where the island lives (the virtual island on the screen
-    /// in the settings, at its spot there) and moves the window if that
+    /// in the settings, at its spot there; the island following the pointer
+    /// on the screen it last rested on) and moves the window if that
     /// changed. A drag of the grip keeps the screen and the spot it has
     /// taken.
     fn rehome(&self) {
         let homes = self.platform.island_homes();
         let dragging = self.drag.get().is_some();
-        let key = if dragging {
-            self.home.get().map(|h| screen_key(&h.screen))
+        let supported = self.platform.virtual_island_supported();
+        let (home, drawn) = if dragging {
+            let key = self.home.get().map(|h| screen_key(&h.screen));
+            let home = home_for(
+                self.mode.get(),
+                &homes,
+                key.as_deref(),
+                self.platform.pocket_home(),
+                supported,
+            );
+            (home, false)
         } else {
-            self.settings.borrow().island_screen.clone()
+            // A screen that went away is no longer wanted: the island stays
+            // on the notched screen until the pointer rests elsewhere.
+            let mut wanted = self.wanted.borrow_mut();
+            if wanted
+                .as_deref()
+                .is_some_and(|k| !homes.iter().any(|h| screen_key(&h.screen) == k))
+            {
+                *wanted = None;
+            }
+            let key = self.settings.borrow().island_screen.clone();
+            resolve_home(
+                follow_choice(self.screens.get()),
+                &homes,
+                wanted.as_deref(),
+                self.mode.get(),
+                key.as_deref(),
+                self.platform.pocket_home(),
+                supported,
+            )
         };
-        let home = home_for(
-            self.mode.get(),
-            &homes,
-            key.as_deref(),
-            self.platform.pocket_home(),
-            self.platform.virtual_island_supported(),
-        );
         *self.homes.borrow_mut() = homes;
         let Some(home) = home else {
             return;
         };
+        if self.drawn.replace(drawn) != drawn {
+            // The front window is asked about again for the new screen.
+            self.full_front.set(false);
+            self.full_checked.set(None);
+        }
         let spot_moved = !dragging && {
             let key = screen_key(&home.screen);
             let spot = self.settings.borrow().island_spot(Some(&key));
@@ -2396,6 +2608,7 @@ impl PocketController {
     /// Shows, hides, expands or collapses the window for a presence change.
     fn present(&self, before: Presence, after: Presence) {
         debug!("pocket {before:?} -> {after:?}");
+        self.presented_at.set(Some(Instant::now()));
         if before == Presence::Hidden
             && let Some(home) = self.home.get()
         {
@@ -2766,6 +2979,13 @@ impl PocketController {
             self.mode.set(s.island_mode);
             self.shape.set(s.island_shape);
             self.jobs_on.set(s.island_jobs);
+            // Back to the notch screen: the island goes back to the notch.
+            if self.screens.replace(s.island_screens) != s.island_screens
+                && s.island_screens == IslandScreens::Notch
+            {
+                *self.wanted.borrow_mut() = None;
+                *self.settle.borrow_mut() = Settle::new();
+            }
             s.island_glass
         };
         self.window.set_glass(glass_alpha(glass));
@@ -4217,5 +4437,114 @@ mod tests {
                 assert_eq!(next_arm(style, every), Some(every.period()));
             }
         }
+    }
+
+    /// The MacBook (notched) and the HP beside it, with no notch.
+    fn mac_and_hp() -> [IslandHome; 2] {
+        let mac = IslandHome {
+            screen: Rect {
+                x: 0.0,
+                y: 0.0,
+                w: 1512.0,
+                h: 982.0,
+            },
+            notch: Some(Rect {
+                x: 662.0,
+                y: 0.0,
+                w: 188.0,
+                h: 38.0,
+            }),
+            menu_bar_h: 38.0,
+            slot: None,
+            tray_corner: None,
+        };
+        let hp = IslandHome {
+            screen: Rect {
+                x: 1512.0,
+                y: 0.0,
+                w: 1920.0,
+                h: 1080.0,
+            },
+            notch: None,
+            menu_bar_h: 24.0,
+            ..mac
+        };
+        [mac, hp]
+    }
+
+    #[test]
+    fn rehome_prefers_follow_target() {
+        let homes = mac_and_hp();
+        let hp_key = screen_key(&homes[1].screen);
+        let (home, drawn) = resolve_home(
+            IslandScreens::All,
+            &homes,
+            Some(&hp_key),
+            IslandMode::Classic,
+            None,
+            Some(homes[0]),
+            true,
+        );
+        assert_eq!(home, Some(follow::drawn_notch(&homes[1])));
+        assert!(drawn);
+        // The notch screen choice keeps today's home.
+        let (home, drawn) = resolve_home(
+            IslandScreens::Notch,
+            &homes,
+            Some(&hp_key),
+            IslandMode::Classic,
+            None,
+            Some(homes[0]),
+            true,
+        );
+        assert_eq!(home, Some(homes[0]));
+        assert!(!drawn);
+        // No real notch: whatever `home_for` gives.
+        let plain = two_homes();
+        let key = screen_key(&plain[1].screen);
+        let (home, drawn) = resolve_home(
+            IslandScreens::All,
+            &plain,
+            Some(&key),
+            IslandMode::Virtual,
+            Some(&key),
+            Some(plain[0]),
+            true,
+        );
+        assert_eq!(
+            home,
+            home_for(
+                IslandMode::Virtual,
+                &plain,
+                Some(&key),
+                Some(plain[0]),
+                true
+            )
+        );
+        assert_eq!(home, Some(plain[1]));
+        assert!(!drawn);
+    }
+
+    #[test]
+    fn drawn_hidden_only_for_full_screen_front() {
+        let screen = mac_and_hp()[1].screen;
+        assert!(drawn_hidden(true, Some(screen), screen));
+        // Within a point of the screen's edges still covers it.
+        let near = Rect {
+            x: screen.x + 0.5,
+            y: screen.y + 0.5,
+            w: screen.w - 1.0,
+            h: screen.h - 1.0,
+        };
+        assert!(drawn_hidden(true, Some(near), screen));
+        // A zoomed window leaves the menu bar: not full screen.
+        let zoomed = Rect {
+            y: screen.y + 24.0,
+            h: screen.h - 24.0,
+            ..screen
+        };
+        assert!(!drawn_hidden(true, Some(zoomed), screen));
+        assert!(!drawn_hidden(true, None, screen));
+        assert!(!drawn_hidden(false, Some(screen), screen));
     }
 }

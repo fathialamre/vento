@@ -2,9 +2,6 @@
 //! screen it lives on, when it may move, and which screens show copies. No
 //! platform calls, so every rule is tested here.
 
-// Task 3 and Task 5 wire these in; they remove this allowance.
-#![allow(dead_code)]
-
 use std::time::{Duration, Instant};
 
 use vento_core::geometry::{Point, Rect};
@@ -88,7 +85,7 @@ pub(super) fn follow_target(
 pub(super) struct FollowBlock {
     /// The island is expanded.
     pub open: bool,
-    /// A mouse button is down.
+    /// A result with a button, or the screenshot card, is up.
     pub button_up: bool,
     /// The pointer is over the island.
     pub pointer_in: bool,
@@ -140,6 +137,8 @@ impl Settle {
 
 /// The homes that show a still copy: with All and a real notch somewhere,
 /// every screen but the live island's, each with a notch.
+// Task 5 wires the copies in and removes this allowance.
+#[allow(dead_code)]
 pub(super) fn copy_homes(
     choice: IslandScreens,
     homes: &[IslandHome],

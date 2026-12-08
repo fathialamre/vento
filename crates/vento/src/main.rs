@@ -982,6 +982,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     || old.island_place_free != new.island_place_free
                     || old.island_place_each_screen != new.island_place_each_screen
                     || old.island_screen != new.island_screen
+                    || old.island_screens != new.island_screens
                     || old.island_places != new.island_places
                     || old.island_shape != new.island_shape
                     || old.island_glass != new.island_glass
