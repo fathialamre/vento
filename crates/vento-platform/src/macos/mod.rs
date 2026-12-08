@@ -214,6 +214,10 @@ impl Platform for MacPlatform {
         screens::front_window_frame()
     }
 
+    fn on_screen_window_frames(&self) -> Vec<Rect> {
+        screens::on_screen_window_frames()
+    }
+
     fn reduce_motion(&self) -> bool {
         motion::reduce_motion()
     }

@@ -432,6 +432,15 @@ pub trait Platform {
     fn front_window_frame(&self) -> Option<Rect> {
         None
     }
+    /// The outer frames of every normal window of another app on screen,
+    /// front to back, as [`Platform::front_window_frame`] counts them (the
+    /// first is that one), from one read of the window list: for a screen
+    /// filled by an app's full screen while another screen has the focus.
+    /// Empty where unsupported (only macOS reads it). Asked a few times a
+    /// second, only while it is needed. Main thread only.
+    fn on_screen_window_frames(&self) -> Vec<Rect> {
+        Vec::new()
+    }
     /// Whether the island can be a virtual one here: placed anywhere along
     /// the top edge and let clicks through while it rests.
     fn virtual_island_supported(&self) -> bool {
