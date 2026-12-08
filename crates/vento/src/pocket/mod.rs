@@ -23,6 +23,7 @@ mod add;
 mod clip;
 mod clip_thumb;
 mod clip_view;
+mod follow;
 mod geometry;
 mod kinds;
 mod list_view;

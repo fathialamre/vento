@@ -1,0 +1,328 @@
+//! The rules for an island that follows the pointer to other screens: which
+//! screen it lives on, when it may move, and which screens show copies. No
+//! platform calls, so every rule is tested here.
+
+// Task 3 and Task 5 wire these in; they remove this allowance.
+#![allow(dead_code)]
+
+use std::time::{Duration, Instant};
+
+use vento_core::geometry::{Point, Rect};
+use vento_core::settings::IslandScreens;
+use vento_platform::IslandHome;
+
+use super::geometry::{screen_key, top_height};
+
+/// How long the pointer must rest on another screen before the island
+/// follows it there.
+pub(super) const FOLLOW_SETTLE: Duration = Duration::from_millis(200);
+
+/// Whether any screen has a real notch; without one the island never
+/// follows.
+pub(super) fn has_real_notch(homes: &[IslandHome]) -> bool {
+    homes.iter().any(|h| h.notch.is_some())
+}
+
+/// The home with a notch to draw where the screen has none: the same size
+/// as a real notch scales to the screen's top height, centred at the top.
+/// Only the live island's and the copies' own frames use it, never
+/// `home_for` or `virtual_offered`.
+pub(super) fn drawn_notch(home: &IslandHome) -> IslandHome {
+    if home.notch.is_some() {
+        return *home;
+    }
+    let top_h = top_height(home);
+    let w = 180.0 * top_h / 32.0;
+    IslandHome {
+        notch: Some(Rect {
+            x: home.screen.x + (home.screen.w - w) / 2.0,
+            y: home.screen.y,
+            w,
+            h: top_h,
+        }),
+        ..*home
+    }
+}
+
+/// The index of the home whose screen holds the point, or `None` over a gap.
+/// A screen holds its left and top edges but not its right and bottom ones.
+pub(super) fn screen_at(homes: &[IslandHome], p: Point) -> Option<usize> {
+    homes.iter().position(|h| {
+        let s = h.screen;
+        p.x >= s.x && p.x < s.x + s.w && p.y >= s.y && p.y < s.y + s.h
+    })
+}
+
+/// The screen the live island belongs on, and whether its notch is drawn.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct FollowTarget {
+    /// The screen's home, with a notch (drawn if the screen has none).
+    pub home: IslandHome,
+    /// Whether the notch is drawn rather than the screen's own.
+    pub drawn: bool,
+}
+
+/// Where the live island goes for the choice: the notch screen, or (for
+/// Pointer and All) the wanted screen, falling back to the notch screen if
+/// that is gone. `None` when no screen has a real notch.
+pub(super) fn follow_target(
+    choice: IslandScreens,
+    homes: &[IslandHome],
+    wanted: Option<&str>,
+) -> Option<FollowTarget> {
+    let real = homes.iter().find(|h| h.notch.is_some())?;
+    let home = match choice {
+        IslandScreens::Notch => real,
+        IslandScreens::Pointer | IslandScreens::All => wanted
+            .and_then(|key| homes.iter().find(|h| screen_key(&h.screen) == key))
+            .unwrap_or(real),
+    };
+    Some(FollowTarget {
+        home: drawn_notch(home),
+        drawn: home.notch.is_none(),
+    })
+}
+
+/// What keeps the island where it is: any one set blocks a move.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct FollowBlock {
+    /// The island is expanded.
+    pub open: bool,
+    /// A mouse button is down.
+    pub button_up: bool,
+    /// The pointer is over the island.
+    pub pointer_in: bool,
+    /// Something is being dragged over the island.
+    pub drag_over: bool,
+    /// The island is animating.
+    pub animating: bool,
+}
+
+/// Whether the island may move now: only when nothing blocks it.
+pub(super) fn may_follow(b: FollowBlock) -> bool {
+    !(b.open || b.button_up || b.pointer_in || b.drag_over || b.animating)
+}
+
+/// Waits for the pointer to rest on another screen before the island moves.
+#[derive(Debug, Default)]
+pub(super) struct Settle {
+    /// The other screen the pointer is on, and since when.
+    waiting: Option<(String, Instant)>,
+}
+
+impl Settle {
+    /// A settle with no wait running.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Notes where the pointer is (`key` is None in a gap) and the live
+    /// island's screen `current`. Returns the key to move to once the
+    /// pointer has been on that other screen for [`FOLLOW_SETTLE`].
+    pub fn observe(&mut self, key: Option<&str>, current: &str, now: Instant) -> Option<String> {
+        let key = key?;
+        if key == current {
+            self.waiting = None;
+            return None;
+        }
+        match &self.waiting {
+            Some((k, since)) if k == key => {
+                if now.duration_since(*since) >= FOLLOW_SETTLE {
+                    self.waiting = None;
+                    return Some(key.to_string());
+                }
+            }
+            _ => self.waiting = Some((key.to_string(), now)),
+        }
+        None
+    }
+}
+
+/// The homes that show a still copy: with All and a real notch somewhere,
+/// every screen but the live island's, each with a notch.
+pub(super) fn copy_homes(
+    choice: IslandScreens,
+    homes: &[IslandHome],
+    live_key: &str,
+) -> Vec<IslandHome> {
+    if choice != IslandScreens::All || !has_real_notch(homes) {
+        return Vec::new();
+    }
+    homes
+        .iter()
+        .filter(|h| screen_key(&h.screen) != live_key)
+        .map(drawn_notch)
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rect(x: f64, y: f64, w: f64, h: f64) -> Rect {
+        Rect { x, y, w, h }
+    }
+
+    /// The MacBook (notched) at the origin, or the HP (no notch) beside it.
+    fn home(x: f64, w: f64, notch: bool) -> IslandHome {
+        IslandHome {
+            screen: rect(x, 0.0, w, if notch { 982.0 } else { 1080.0 }),
+            notch: notch.then(|| rect(662.0, 0.0, 188.0, 38.0)),
+            menu_bar_h: if notch { 38.0 } else { 24.0 },
+            slot: None,
+            tray_corner: None,
+        }
+    }
+
+    fn mac() -> IslandHome {
+        home(0.0, 1512.0, true)
+    }
+
+    fn hp() -> IslandHome {
+        home(1512.0, 1920.0, false)
+    }
+
+    fn hp_key() -> String {
+        screen_key(&hp().screen)
+    }
+
+    fn mac_key() -> String {
+        screen_key(&mac().screen)
+    }
+
+    #[test]
+    fn drawn_notch_size_and_place() {
+        let d = drawn_notch(&hp());
+        assert_eq!(
+            d.notch,
+            Some(rect(1512.0 + (1920.0 - 135.0) / 2.0, 0.0, 135.0, 24.0))
+        );
+        assert_eq!(drawn_notch(&mac()), mac());
+    }
+
+    #[test]
+    fn drawn_notch_uses_fallback_top_when_bar_hidden() {
+        let mut h = hp();
+        h.menu_bar_h = 0.0;
+        let n = drawn_notch(&h).notch.unwrap();
+        assert_eq!(n.h, 32.0);
+        assert_eq!(n.w, 180.0);
+    }
+
+    #[test]
+    fn no_target_without_real_notch() {
+        let homes = [home(0.0, 1000.0, false), home(1000.0, 1000.0, false)];
+        assert_eq!(follow_target(IslandScreens::All, &homes, None), None);
+    }
+
+    #[test]
+    fn notch_choice_ignores_pointer() {
+        let t = follow_target(IslandScreens::Notch, &[mac(), hp()], Some(&hp_key())).unwrap();
+        assert_eq!(t.home, mac());
+        assert!(!t.drawn);
+    }
+
+    #[test]
+    fn pointer_choice_takes_wanted_screen() {
+        for c in [IslandScreens::Pointer, IslandScreens::All] {
+            let t = follow_target(c, &[mac(), hp()], Some(&hp_key())).unwrap();
+            assert_eq!(t.home.screen, hp().screen);
+            assert!(t.drawn);
+            assert!(t.home.notch.is_some());
+        }
+    }
+
+    #[test]
+    fn follow_target_falls_back_when_screen_gone() {
+        let t = follow_target(IslandScreens::Pointer, &[mac(), hp()], Some("gone")).unwrap();
+        assert_eq!(t.home, mac());
+        assert!(!t.drawn);
+    }
+
+    #[test]
+    fn screen_at_edges() {
+        let homes = [mac(), hp()];
+        assert_eq!(screen_at(&homes, Point { x: 1511.9, y: 5.0 }), Some(0));
+        assert_eq!(screen_at(&homes, Point { x: 1512.0, y: 5.0 }), Some(1));
+        assert_eq!(screen_at(&homes, Point { x: 5000.0, y: 5.0 }), None);
+    }
+
+    #[test]
+    fn pointer_in_gap_keeps_current() {
+        let t0 = Instant::now();
+        let mut s = Settle::new();
+        assert_eq!(s.observe(None, &mac_key(), t0), None);
+        // The gap started no wait: 200 ms later on HP is only the start.
+        let hp_k = hp_key();
+        assert_eq!(
+            s.observe(Some(&hp_k), &mac_key(), t0 + Duration::from_millis(200)),
+            None
+        );
+    }
+
+    #[test]
+    fn may_follow_only_when_nothing_blocks() {
+        let none = FollowBlock {
+            open: false,
+            button_up: false,
+            pointer_in: false,
+            drag_over: false,
+            animating: false,
+        };
+        assert!(may_follow(none));
+        assert!(!may_follow(FollowBlock { open: true, ..none }));
+        assert!(!may_follow(FollowBlock {
+            button_up: true,
+            ..none
+        }));
+        assert!(!may_follow(FollowBlock {
+            pointer_in: true,
+            ..none
+        }));
+        assert!(!may_follow(FollowBlock {
+            drag_over: true,
+            ..none
+        }));
+        assert!(!may_follow(FollowBlock {
+            animating: true,
+            ..none
+        }));
+    }
+
+    #[test]
+    fn settle_ignores_short_visits() {
+        let t0 = Instant::now();
+        let ms = Duration::from_millis;
+        let (m, h) = (mac_key(), hp_key());
+        let mut s = Settle::new();
+        assert_eq!(s.observe(Some(&h), &m, t0), None);
+        assert_eq!(s.observe(Some(&m), &m, t0 + ms(150)), None);
+        assert_eq!(s.observe(Some(&h), &m, t0 + ms(300)), None);
+        assert_eq!(s.observe(Some(&h), &m, t0 + ms(500)), Some(h));
+    }
+
+    #[test]
+    fn settle_moves_after_200ms() {
+        let t0 = Instant::now();
+        let ms = Duration::from_millis;
+        let (m, h) = (mac_key(), hp_key());
+        let mut s = Settle::new();
+        assert_eq!(s.observe(Some(&h), &m, t0), None);
+        assert_eq!(s.observe(Some(&h), &m, t0 + ms(199)), None);
+        assert_eq!(s.observe(Some(&h), &m, t0 + ms(200)), Some(h));
+    }
+
+    #[test]
+    fn copy_homes_rules() {
+        let homes = [mac(), hp()];
+        let c = copy_homes(IslandScreens::All, &homes, &mac_key());
+        assert_eq!(c, vec![drawn_notch(&hp())]);
+        assert!(c[0].notch.is_some());
+        let c = copy_homes(IslandScreens::All, &homes, &hp_key());
+        assert_eq!(c, vec![mac()]);
+        assert!(copy_homes(IslandScreens::Notch, &homes, &mac_key()).is_empty());
+        assert!(copy_homes(IslandScreens::Pointer, &homes, &mac_key()).is_empty());
+        let plain = [home(0.0, 1000.0, false), home(1000.0, 1000.0, false)];
+        assert!(copy_homes(IslandScreens::All, &plain, "x").is_empty());
+    }
+}
