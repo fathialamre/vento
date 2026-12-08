@@ -5325,6 +5325,12 @@ export component IslandCopy inherits Window {
     in property <int> shimmer-style: 0;
     in property <int> shimmer-id: 0;
     in property <bool> reduce-motion: false;
+    // The live island's resting wings: the Pocket's count, and with an
+    // empty Pocket the clipboard or the photo icon alone (as `clip-wing`
+    // and `shot-wing` on the live island).
+    in property <int> count;
+    in property <bool> clip-wing;
+    in property <bool> shot-wing;
 
     width: root.notch-w + 2 * root.most;
     height: root.top-h + root.room;
@@ -5346,6 +5352,35 @@ export component IslandCopy inherits Window {
         // live island's notch.
         border-bottom-left-radius: 10px;
         border-bottom-right-radius: 10px;
+
+        // At rest, as on the live island: the stack icon on the left wing
+        // and the count on the right (the other way round in a
+        // right-to-left language), or the clipboard or the photo icon
+        // alone. The news takes their place.
+        property <bool> icon-wing: root.clip-wing || root.shot-wing;
+        Image {
+            visible: !root.news-on;
+            property <length> ltr-x: (root.wing - self.width) / 2;
+            source: root.clip-wing ? Icons.clipboard : root.shot-wing ? Icons.photo : Icons.pocket;
+            colorize: white;
+            width: 16px;
+            height: 16px;
+            x: Theme.rtl ? parent.width - self.width - self.ltr-x : self.ltr-x;
+            y: (root.top-h - self.height) / 2;
+        }
+
+        Text {
+            visible: !root.news-on && !parent.icon-wing;
+            text: root.count;
+            color: white;
+            font-size: 13px;
+            font-weight: 600;
+            width: root.wing;
+            x: Theme.rtl ? 0px : parent.width - self.width;
+            height: root.top-h;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
 
         wing-news := WingNews {
             x: 0px;

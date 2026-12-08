@@ -1,14 +1,15 @@
 //! Still copies of the notch island on the screens the live island is not
 //! on: one small window per screen, drawing the collapsed island with the
-//! same news and shimmer, taking no pointer.
+//! same wings, news and shimmer, taking no pointer.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use log::{debug, warn};
 use raw_window_handle::HasWindowHandle;
+use slint::winit_030::WinitWindowAccessor;
 use slint::{ComponentHandle, LogicalPosition};
-use vento_platform::{IslandHome, Platform};
+use vento_platform::{IslandHome, Platform, PlatformError};
 
 use super::geometry::{self, Panel, WING_W, screen_key};
 use super::news::NewsView;
@@ -38,8 +39,21 @@ fn plan_sync(have: &[String], want: &[String]) -> (Vec<String>, Vec<String>) {
 struct CopyWindow {
     key: String,
     window: IslandCopy,
+    /// The home it is drawn for, to place it again as it shows.
+    home: Cell<IslandHome>,
     /// Whether the window is shown now; a hidden one stays made.
     shown: Cell<bool>,
+}
+
+/// What the live island's collapsed wings show at rest: the Pocket's count,
+/// and whether the clipboard or the photo icon stands alone instead of the
+/// stack and the count (an empty Pocket). Undo is left out: it is a button,
+/// and buttons live on the live island only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct Wings {
+    count: i32,
+    clip: bool,
+    shot: bool,
 }
 
 /// The copies of the island on the other screens.
@@ -53,6 +67,8 @@ pub(super) struct CopyIslands {
     shimmer_id: Cell<i32>,
     /// Whether motion is reduced, as the live island has it.
     reduce_motion: Cell<bool>,
+    /// What the live island's resting wings show.
+    wings: Cell<Wings>,
 }
 
 impl CopyIslands {
@@ -65,11 +81,14 @@ impl CopyIslands {
             shimmer_style: Cell::new(0),
             shimmer_id: Cell::new(0),
             reduce_motion: Cell::new(false),
+            wings: Cell::new(Wings::default()),
         }
     }
 
     /// Makes, moves and closes the copies so there is one on each of
-    /// `homes`' screens, drawn for its home. A made copy is shown.
+    /// `homes`' screens, drawn for its home. A made copy is hidden until
+    /// [`show_only`](Self::show_only) or [`show_one`](Self::show_one) shows
+    /// it.
     pub fn sync(&self, homes: &[IslandHome]) {
         let mut wanted: Vec<(String, &IslandHome)> = Vec::new();
         for home in homes {
@@ -96,6 +115,7 @@ impl CopyIslands {
         }
         for copy in self.copies.borrow().iter() {
             if let Some((_, home)) = wanted.iter().find(|(k, _)| *k == copy.key) {
+                copy.home.set(**home);
                 self.place(&copy.window, home);
             }
         }
@@ -119,7 +139,7 @@ impl CopyIslands {
     }
 
     /// Sets the style of the shimmer moments the copies play (the live
-    /// island's index), and a number that goes up to play one.
+    /// island's index).
     pub fn shimmer(&self, style: i32) {
         if self.shimmer_style.get() == style {
             return;
@@ -130,12 +150,24 @@ impl CopyIslands {
         }
     }
 
-    /// Plays one shimmer moment on every copy.
+    /// Plays one shimmer moment on every copy: a number that goes up.
     pub fn play_shimmer(&self) {
         self.shimmer_id
             .set(self.shimmer_id.get().wrapping_add(1).max(1));
         for copy in self.copies.borrow().iter() {
             self.apply_shimmer(&copy.window);
+        }
+    }
+
+    /// Gives the copies what the live island's resting wings show, only
+    /// when that changes, so nothing redraws at rest.
+    pub fn show_wings(&self, count: i32, clip: bool, shot: bool) {
+        let wings = Wings { count, clip, shot };
+        if self.wings.replace(wings) == wings {
+            return;
+        }
+        for copy in self.copies.borrow().iter() {
+            apply_wings(&copy.window, wings);
         }
     }
 
@@ -173,11 +205,13 @@ impl CopyIslands {
         if want {
             if let Err(e) = copy.window.show() {
                 warn!("cannot show a copy of the island: {e}");
+                copy.shown.set(false);
                 return;
             }
             // A hidden window may come back as a new native one: it gets
-            // its overlay settings again.
+            // its overlay settings again, and its place.
             self.set_up_native(&copy.window);
+            self.place(&copy.window, &copy.home.get());
         } else if let Err(e) = copy.window.hide() {
             warn!("cannot hide a copy of the island: {e}");
         }
@@ -193,8 +227,9 @@ impl CopyIslands {
         self.copies.borrow().iter().map(|c| c.key.clone()).collect()
     }
 
-    /// Makes the window of the copy on `key`'s screen: shown, floating over
-    /// the menu bar, never key, keeping its frame, taking no pointer.
+    /// Makes the window of the copy on `key`'s screen, drawn for `home`
+    /// with what the copies show now, and hidden: showing it floats it
+    /// over the menu bar, never key, keeping its frame, taking no pointer.
     fn make(&self, key: &str, home: &IslandHome) -> Option<CopyWindow> {
         let window = match IslandCopy::new() {
             Ok(w) => w,
@@ -210,25 +245,23 @@ impl CopyIslands {
         self.place(&window, home);
         self.apply_news(&window);
         self.apply_shimmer(&window);
+        apply_wings(&window, self.wings.get());
         window.set_reduce_motion(self.reduce_motion.get());
-        if let Err(e) = window.show() {
-            warn!("cannot show a copy of the island: {e}");
-            return None;
-        }
-        self.set_up_native(&window);
-        // Placed again now the native window exists.
-        self.place(&window, home);
         debug!("copy of the island made on {key}");
         Some(CopyWindow {
             key: key.to_string(),
             window,
-            shown: Cell::new(true),
+            home: Cell::new(*home),
+            shown: Cell::new(false),
         })
     }
 
     /// Floats the copy's native window over the menu bar, keeps it from
-    /// taking key focus, keeps its frame, and has it take no pointer. Run
-    /// after every show, as the native window may be a new one.
+    /// taking key focus, keeps its frame, and has it take no pointer: an
+    /// empty input shape where the platform has one, and no hit-testing
+    /// (macOS has no input shape; clicks then fall through the whole
+    /// window). Run after every show, as the native window may be a new
+    /// one.
     fn set_up_native(&self, window: &IslandCopy) {
         match window.window().window_handle().window_handle() {
             Ok(handle) => {
@@ -242,11 +275,20 @@ impl CopyIslands {
                 if let Err(e) = self.platform.keep_window_frame(raw) {
                     warn!("cannot keep a copy of the island's frame: {e}");
                 }
-                if let Err(e) = self.platform.set_input_rects(raw, &[]) {
-                    warn!("cannot make a copy of the island take no pointer: {e}");
+                match self.platform.set_input_rects(raw, &[]) {
+                    Ok(()) | Err(PlatformError::Unsupported) => {}
+                    Err(e) => warn!("cannot give a copy of the island no input shape: {e}"),
                 }
             }
             Err(e) => warn!("a copy of the island has no native window: {e}"),
+        }
+        match window
+            .window()
+            .with_winit_window(|w| w.set_cursor_hittest(false))
+        {
+            Some(Ok(())) => {}
+            Some(Err(e)) => warn!("cannot make a copy of the island take no pointer: {e}"),
+            None => warn!("a copy of the island has no native window for hit-testing"),
         }
     }
 
@@ -320,6 +362,19 @@ impl CopyIslands {
         if window.get_shimmer_id() != id {
             window.set_shimmer_id(id);
         }
+    }
+}
+
+/// Gives `window` what the resting wings show, only where it differs.
+fn apply_wings(window: &IslandCopy, wings: Wings) {
+    if window.get_count() != wings.count {
+        window.set_count(wings.count);
+    }
+    if window.get_clip_wing() != wings.clip {
+        window.set_clip_wing(wings.clip);
+    }
+    if window.get_shot_wing() != wings.shot {
+        window.set_shot_wing(wings.shot);
     }
 }
 

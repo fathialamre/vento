@@ -146,18 +146,55 @@ pub(super) fn copy_homes(choice: IslandScreens, homes: &[IslandHome]) -> Vec<Isl
     homes.iter().map(drawn_notch).collect()
 }
 
-/// The screens whose copy is shown: not the live island's (`live_key`), and
-/// not one without a real notch while an app is full screen on it
-/// (`covered`, that screen's key). A copy on a real notch always shows.
+/// Whether `frame` fills `screen`, to within a point, as an app's full
+/// screen does. A maximized (zoomed) window leaves the menu bar and does not.
+pub(super) fn fills(frame: Rect, screen: Rect) -> bool {
+    frame.x <= screen.x + 1.0
+        && frame.y <= screen.y + 1.0
+        && frame.x + frame.w >= screen.x + screen.w - 1.0
+        && frame.y + frame.h >= screen.y + screen.h - 1.0
+}
+
+/// Whether any of the on-screen window `frames` fills `screen` (see
+/// [`fills`]): an app is full screen there, whichever screen has the focus.
+pub(super) fn covered(frames: &[Rect], screen: Rect) -> bool {
+    frames.iter().any(|f| fills(*f, screen))
+}
+
+/// The keys of the screens without a real notch that an app's full screen
+/// covers (any of `frames` fills it), written into `out` (cleared first).
+/// A screen with a real notch is never covered: its copy stays.
+pub(super) fn covered_screens(homes: &[IslandHome], frames: &[Rect], out: &mut Vec<String>) {
+    out.clear();
+    if frames.is_empty() {
+        return;
+    }
+    out.extend(
+        homes
+            .iter()
+            .filter(|h| h.notch.is_none() && covered(frames, h.screen))
+            .map(|h| screen_key(&h.screen)),
+    );
+}
+
+/// The screens whose copy is shown: none unless the live island would show
+/// its window at rest (`rests`: something in it, or news up); then all but
+/// the live island's (`live_key`) and those without a real notch that an
+/// app's full screen covers (`covered`). A copy on a real notch always
+/// shows then.
 pub(super) fn visible_copies(
     homes: &[IslandHome],
     live_key: &str,
-    covered: Option<&str>,
+    covered: &[String],
+    rests: bool,
 ) -> Vec<String> {
+    if !rests {
+        return Vec::new();
+    }
     homes
         .iter()
         .map(|h| (screen_key(&h.screen), h.notch.is_some()))
-        .filter(|(key, notch)| key != live_key && (*notch || covered != Some(key.as_str())))
+        .filter(|(key, notch)| key != live_key && (*notch || !covered.contains(key)))
         .map(|(key, _)| key)
         .collect()
 }
@@ -357,21 +394,95 @@ mod tests {
     #[test]
     fn copy_on_the_live_screen_is_hidden() {
         let homes = [mac(), hp()];
-        assert_eq!(visible_copies(&homes, &mac_key(), None), vec![hp_key()]);
-        assert_eq!(visible_copies(&homes, &hp_key(), None), vec![mac_key()]);
+        assert_eq!(
+            visible_copies(&homes, &mac_key(), &[], true),
+            vec![hp_key()]
+        );
+        assert_eq!(
+            visible_copies(&homes, &hp_key(), &[], true),
+            vec![mac_key()]
+        );
     }
 
     #[test]
     fn full_screen_hides_a_copy_without_a_real_notch() {
         let homes = [mac(), hp()];
-        let hp_k = hp_key();
-        assert!(visible_copies(&homes, &mac_key(), Some(&hp_k)).is_empty());
+        assert!(visible_copies(&homes, &mac_key(), &[hp_key()], true).is_empty());
     }
 
     #[test]
     fn full_screen_never_hides_a_real_notch_copy() {
         let homes = [mac(), hp()];
         let mac_k = mac_key();
-        assert_eq!(visible_copies(&homes, &hp_key(), Some(&mac_k)), vec![mac_k]);
+        assert_eq!(
+            visible_copies(&homes, &hp_key(), std::slice::from_ref(&mac_k), true),
+            vec![mac_k]
+        );
+    }
+
+    #[test]
+    fn no_copy_shows_while_the_island_would_rest_hidden() {
+        let homes = [mac(), hp()];
+        assert!(visible_copies(&homes, &mac_key(), &[], false).is_empty());
+        assert!(visible_copies(&homes, &hp_key(), &[], false).is_empty());
+    }
+
+    /// A second screen without a notch, right of the HP.
+    fn dell() -> IslandHome {
+        home(3432.0, 2560.0, false)
+    }
+
+    #[test]
+    fn any_window_filling_a_plain_screen_covers_it() {
+        let homes = [mac(), hp(), dell()];
+        let mut out = Vec::new();
+        // A full-screen video on the HP behind the front window on the
+        // MacBook: the HP is covered all the same.
+        let typing = rect(100.0, 60.0, 800.0, 600.0);
+        covered_screens(&homes, &[typing, hp().screen], &mut out);
+        assert_eq!(out, vec![hp_key()]);
+        // Both plain screens full screen.
+        covered_screens(&homes, &[dell().screen, hp().screen], &mut out);
+        assert_eq!(out, vec![hp_key(), screen_key(&dell().screen)]);
+    }
+
+    #[test]
+    fn a_window_short_of_the_screen_covers_nothing() {
+        let homes = [mac(), hp()];
+        let mut out = vec!["stale".to_string()];
+        // Zoomed on the HP: under its menu bar.
+        let zoomed = rect(1512.0, 24.0, 1920.0, 1056.0);
+        covered_screens(&homes, &[zoomed], &mut out);
+        assert!(out.is_empty());
+        covered_screens(&homes, &[], &mut out);
+        assert!(out.is_empty());
+        assert!(!covered(&[zoomed], hp().screen));
+        assert!(covered(&[zoomed, hp().screen], hp().screen));
+    }
+
+    #[test]
+    fn full_screen_on_the_macbook_keeps_its_copy() {
+        let homes = [mac(), hp()];
+        let mut out = Vec::new();
+        covered_screens(&homes, &[mac().screen], &mut out);
+        assert!(out.is_empty());
+        // The live island on the HP: the MacBook's copy still shows.
+        assert_eq!(
+            visible_copies(&homes, &hp_key(), &out, true),
+            vec![mac_key()]
+        );
+    }
+
+    #[test]
+    fn a_front_window_short_of_full_screen_keeps_every_copy() {
+        let homes = [mac(), hp(), dell()];
+        let mut out = Vec::new();
+        let front = rect(1600.0, 100.0, 1200.0, 800.0);
+        covered_screens(&homes, &[front], &mut out);
+        assert!(out.is_empty());
+        assert_eq!(
+            visible_copies(&homes, &mac_key(), &out, true),
+            vec![hp_key(), screen_key(&dell().screen)]
+        );
     }
 }

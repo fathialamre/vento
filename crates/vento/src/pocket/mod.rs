@@ -340,20 +340,22 @@ fn follow_choice(screens: IslandScreens) -> IslandScreens {
     }
 }
 
-/// Whether the drawn notch hides: it is drawn (`drawn`) and the front
-/// window (`front`) fills its `screen`, to within a point, as an app's full
-/// screen does. A real notch never hides; it covers a camera. An open asked
-/// for (`explicit_open`: the shortcut, an add, the screenshot card) shows
-/// it over the full screen app until that ends.
-fn drawn_hidden(drawn: bool, explicit_open: bool, front: Option<Rect>, screen: Rect) -> bool {
-    drawn
-        && !explicit_open
-        && front.is_some_and(|f| {
-            f.x <= screen.x + 1.0
-                && f.y <= screen.y + 1.0
-                && f.x + f.w >= screen.x + screen.w - 1.0
-                && f.y + f.h >= screen.y + screen.h - 1.0
-        })
+/// Whether the drawn notch hides: it is drawn (`drawn`) and one of the
+/// windows on screen (`frames`) fills its `screen`, to within a point, as an
+/// app's full screen does ([`follow::covered`]), whichever screen has the
+/// focus. A real notch never hides; it covers a camera. An open asked for
+/// (`explicit_open`: the shortcut, an add, the screenshot card) shows it
+/// over the full screen app until that ends.
+fn drawn_hidden(drawn: bool, explicit_open: bool, frames: &[Rect], screen: Rect) -> bool {
+    drawn && !explicit_open && follow::covered(frames, screen)
+}
+
+/// Whether news the island took would reach no one: the live drawn notch
+/// hides for a full screen app (`hidden`) and no copy is in sight to show
+/// it (`copy_in_sight`). Toasts and progress windows take it then, as on a
+/// screen without a notch, until the notch shows again.
+fn news_unseen(hidden: bool, copy_in_sight: bool) -> bool {
+    hidden && !copy_in_sight
 }
 
 /// The key of the screen the island is on, as [`home_for`] finds its home
@@ -755,20 +757,26 @@ pub struct PocketController {
     homes: RefCell<Vec<IslandHome>>,
     /// Which screens the island shows on, in the settings.
     screens: Cell<IslandScreens>,
-    /// The key of the screen the live island should be on, once the pointer
-    /// has rested there; `None` for the notched screen.
+    /// The key of the screen the pointer last rested on, where the live
+    /// island goes (the notched screen's own too, once it follows back);
+    /// `None` until it first follows, after that screen went away, or back
+    /// on the notch screen choice: the island is on the notched screen.
     wanted: RefCell<Option<String>>,
     /// Waits for the pointer to rest on another screen.
     settle: RefCell<Settle>,
     /// The live island's notch is drawn: its screen has none.
     drawn: Cell<bool>,
-    /// The front window's frame, for the drawn notch to hide over a full
-    /// screen app; asked at most every [`FRONT_CHECK`], and only while the
-    /// notch is drawn.
-    drawn_front: Cell<Option<Rect>>,
-    /// When the front window was last asked about for the drawn notch;
-    /// `None` to ask at the next sample.
+    /// The frames of the other apps' windows on screen, for the drawn notch
+    /// and the copies on screens without a real notch to hide over a full
+    /// screen app; read at most every [`FRONT_CHECK`], and only while the
+    /// notch is drawn or such a copy exists (see
+    /// [`read_on_screen`](Self::read_on_screen)).
+    on_screen: RefCell<Vec<Rect>>,
+    /// When the windows on screen were last read; `None` to read them at
+    /// the next sample.
     full_checked: Cell<Option<Instant>>,
+    /// The live drawn notch hides for a full screen app now.
+    drawn_covered: Cell<bool>,
     /// When the island last showed, hid, opened or closed: it follows the
     /// pointer only once that has finished animating.
     presented_at: Cell<Option<Instant>>,
@@ -814,11 +822,15 @@ pub struct PocketController {
     news_view: RefCell<Option<NewsView>>,
     /// The still copies of the island on the other screens (Every screen).
     copies: copies::CopyIslands,
-    /// The screen an app is full screen on, where that hides its copy.
-    copy_covered: RefCell<Option<String>>,
-    /// Whether a copy on a screen without a real notch makes the front
-    /// window be read, as for the drawn notch.
+    /// The screens without a real notch an app is full screen on, where
+    /// that hides their copy.
+    copy_covered: RefCell<Vec<String>>,
+    /// Whether a copy on a screen without a real notch makes the windows
+    /// on screen be read, as for the drawn notch.
     watch_front: Cell<bool>,
+    /// A copy is on a screen other than the live island's and not covered
+    /// by a full screen app: it shows the news when there is some.
+    copy_in_sight: Cell<bool>,
     /// What the paused pill's Resume runs: vento resumes.
     on_resume: RefCell<Option<Box<dyn Fn()>>>,
     /// What learns whether the island is the virtual one, when that changes.
@@ -945,8 +957,9 @@ impl PocketController {
             wanted: RefCell::new(None),
             settle: RefCell::new(Settle::new()),
             drawn: Cell::new(drawn),
-            drawn_front: Cell::new(None),
+            on_screen: RefCell::new(Vec::new()),
             full_checked: Cell::new(None),
+            drawn_covered: Cell::new(false),
             presented_at: Cell::new(None),
             on_place_dropped: RefCell::new(None),
             saving_place: Cell::new(false),
@@ -965,8 +978,9 @@ impl PocketController {
             news: RefCell::new(News::default()),
             news_view: RefCell::new(None),
             copies: copies::CopyIslands::new(platform),
-            copy_covered: RefCell::new(None),
+            copy_covered: RefCell::new(Vec::new()),
             watch_front: Cell::new(false),
+            copy_in_sight: Cell::new(false),
             on_resume: RefCell::new(None),
             on_virtual: RefCell::new(None),
             activity: Cell::new(false),
@@ -1738,11 +1752,17 @@ impl PocketController {
             self.drag_frame.stop();
             self.rehome();
         }
+        self.settle_into(self.rests_in_sight())
+    }
+
+    /// Whether the island's window is in sight at rest: the virtual island
+    /// always; the others with something to show, or news up on the notch
+    /// island (see [`shows_window`]).
+    fn rests_in_sight(&self) -> bool {
         let news_up = self.news_view.borrow().is_some();
-        let visible = self.island_frames().map_or(self.has_content(), |f| {
+        self.island_frames().map_or(self.has_content(), |f| {
             f.virtual_island || shows_window(self.has_content(), news_up, f.notch_style)
-        });
-        self.settle_into(visible)
+        })
     }
 
     /// Drops straight to resting, collapsed when `visible` and hidden
@@ -1905,6 +1925,13 @@ impl PocketController {
             return;
         }
         if self.paused.get() {
+            // Screens that change while paused: the copies follow them (one
+            // on a screen that went away closes; with the lid closed, all
+            // do). Asked only while there are copies, so the island's own
+            // rehome otherwise waits for the end of the pause as before.
+            if !self.copies.is_empty() && self.platform.screens_changed() {
+                self.rehome();
+            }
             self.follow_resume(sample.cursor);
             return;
         }
@@ -2004,19 +2031,28 @@ impl PocketController {
         }
         // The drawn notch hides in an app's full screen on its screen; a
         // drag, or an open asked for, still brings it out.
-        if !dragging
-            && self.drawn.get()
-            && drawn_hidden(
+        let hidden = !dragging && self.drawn.get() && {
+            self.read_on_screen(now);
+            drawn_hidden(
                 true,
                 self.pinned_open(now),
-                self.front_of_drawn(now),
+                &self.on_screen.borrow(),
                 home.screen,
             )
-        {
+        };
+        self.drawn_covered.set(hidden);
+        if hidden {
             if self.island.borrow().presence() != Presence::Hidden {
                 debug!("pocket drawn notch hides for a full screen app");
                 self.settle_into(false);
             }
+            // The live window is out of sight, but the copies still show
+            // the news its wings would.
+            self.show_notch_news(notch_news_on(
+                target,
+                self.news_view.borrow().is_some(),
+                false,
+            ));
             return;
         }
         let circle = self.circle_virtual(&home);
@@ -2291,12 +2327,18 @@ impl PocketController {
         self.home.get().map(|h| screen_key(&h.screen))
     }
 
-    /// The front window's frame for the drawn notch and for the copies
-    /// without a real notch (see [`drawn_hidden`]), asked at most every
-    /// [`FRONT_CHECK`]; `None` while neither needs it, with no call.
-    fn front_of_drawn(&self, now: Instant) -> Option<Rect> {
+    /// Reads the frames of the windows on screen into `on_screen`, for the
+    /// drawn notch and for the copies without a real notch (see
+    /// [`drawn_hidden`], [`follow::covered_screens`]): one read of the
+    /// window list at most every [`FRONT_CHECK`], shared by both. While
+    /// neither needs it (the notch screen choice, other systems) there is
+    /// no call, and none are kept.
+    fn read_on_screen(&self, now: Instant) {
         if !self.drawn.get() && !self.watch_front.get() {
-            return None;
+            if !self.on_screen.borrow().is_empty() {
+                self.on_screen.borrow_mut().clear();
+            }
+            return;
         }
         if self
             .full_checked
@@ -2304,9 +2346,8 @@ impl PocketController {
             .is_none_or(|t| now.saturating_duration_since(t) >= FRONT_CHECK)
         {
             self.full_checked.set(Some(now));
-            self.drawn_front.set(self.platform.front_window_frame());
+            *self.on_screen.borrow_mut() = self.platform.on_screen_window_frames();
         }
-        self.drawn_front.get()
     }
 
     /// Turns the drop box of the island by the clock on or off. On, it shows
@@ -2387,9 +2428,9 @@ impl PocketController {
             return;
         };
         if self.drawn.replace(drawn) != drawn {
-            // The front window is asked about again for the new screen.
-            self.drawn_front.set(None);
+            // The windows on screen are read again for the new screen.
             self.full_checked.set(None);
+            self.drawn_covered.set(false);
         }
         let spot_moved = !dragging && {
             let key = screen_key(&home.screen);
@@ -2400,10 +2441,15 @@ impl PocketController {
             debug!("pocket home is now {home:?}, {:?}", self.spot.get());
             let leaving = self.home.get().map(|h| screen_key(&h.screen));
             self.home.set(Some(home));
-            if let Some(key) = leaving.filter(|k| *k != screen_key(&home.screen)) {
+            let arriving = screen_key(&home.screen);
+            if let Some(key) = leaving.filter(|k| *k != arriving)
+                && self.copies_to_show(&arriving, false).contains(&key)
+            {
                 // The island leaves a screen: its copy shows there first,
                 // and the screen it goes to keeps its own until the live
-                // window is placed, so neither blinks empty.
+                // window is placed, so neither blinks empty. Only where a
+                // copy is to show: not on a screen gone or covered, nor
+                // while the island has nothing to show.
                 self.copies.show_one(&key);
             }
             self.apply_home(&home);
@@ -2420,49 +2466,70 @@ impl PocketController {
         self.copy_news(self.window.get_notch_news());
     }
 
+    /// The screens whose copy is to show with the live island on `live`'s
+    /// (see [`follow::visible_copies`]): none while the island would rest
+    /// out of sight, unless `in_reach` asks for those that would show once
+    /// it has something to show.
+    fn copies_to_show(&self, live: &str, in_reach: bool) -> Vec<String> {
+        let rests = in_reach || self.rests_in_sight();
+        follow::visible_copies(
+            &self.homes.borrow(),
+            live,
+            &self.copy_covered.borrow(),
+            rests,
+        )
+    }
+
     /// Shows the copies that are to show now and hides the others, calling
-    /// a window only when its state changes.
+    /// a window only when its state changes, and gives them the live
+    /// island's resting wings.
     fn show_copies(&self) {
         if self.copies.is_empty() {
+            self.copy_in_sight.set(false);
             return;
         }
         let Some(live) = self.live_key() else {
             return;
         };
-        let visible = follow::visible_copies(
-            &self.homes.borrow(),
-            &live,
-            self.copy_covered.borrow().as_deref(),
-        );
-        self.copies.show_only(&visible);
+        let reach = self.copies_to_show(&live, true);
+        self.copy_in_sight.set(!reach.is_empty());
+        let w = &self.window;
+        self.copies
+            .show_wings(w.get_count(), w.get_clip_wing(), w.get_shot_wing());
+        if self.rests_in_sight() {
+            self.copies.show_only(&reach);
+        } else {
+            self.copies.show_only(&[]);
+        }
     }
 
-    /// Hides the copy on a screen without a real notch while an app is full
-    /// screen there. The front window is read (at most every
-    /// [`FRONT_CHECK`]) only while such a copy shows; never otherwise.
+    /// Hides the copies on screens without a real notch while an app is
+    /// full screen there, whichever screen has the focus. The windows on
+    /// screen are read (at most every [`FRONT_CHECK`]) only while such a
+    /// copy exists; never otherwise.
     fn watch_copies(&self, now: Instant) {
         if self.copies.is_empty() {
+            self.watch_front.set(false);
+            self.copy_in_sight.set(false);
             return;
         }
-        let covered = {
+        {
             let homes = self.homes.borrow();
             let live = self.live_key().unwrap_or_default();
             let plain = homes
                 .iter()
                 .any(|h| h.notch.is_none() && screen_key(&h.screen) != live);
             self.watch_front.set(plain);
+            self.read_on_screen(now);
             if plain {
-                let front = self.front_of_drawn(now);
-                homes
-                    .iter()
-                    .find(|h| h.notch.is_none() && drawn_hidden(true, false, front, h.screen))
-                    .map(|h| screen_key(&h.screen))
-            } else {
-                None
+                follow::covered_screens(
+                    &homes,
+                    &self.on_screen.borrow(),
+                    &mut self.copy_covered.borrow_mut(),
+                );
+            } else if !self.copy_covered.borrow().is_empty() {
+                self.copy_covered.borrow_mut().clear();
             }
-        };
-        if *self.copy_covered.borrow() != covered {
-            *self.copy_covered.borrow_mut() = covered;
         }
         self.show_copies();
     }
@@ -3421,10 +3488,13 @@ impl PocketController {
 
     /// Whether the island takes notices and jobs now: it is ready, not
     /// paused, and the virtual one, or the notch island with Show jobs in
-    /// the island on (each sample shows the news then).
+    /// the island on (each sample shows the news then). Not while the
+    /// drawn notch hides for a full screen app with no copy
+    /// in sight ([`news_unseen`]): toasts take the news then.
     fn takes_news(&self) -> bool {
         self.warm.get()
             && !self.paused.get()
+            && !news_unseen(self.drawn_covered.get(), self.copy_in_sight.get())
             && self.home.get().is_some_and(|home| {
                 news_target(
                     self.virtual_spot(&home).is_some(),
@@ -3533,6 +3603,10 @@ impl PocketController {
         let now_shown = view.is_some();
         let was_shown = self.news_view.replace(view).is_some();
         self.copy_news(self.window.get_notch_news());
+        // News up or over: the copies show or hide with the island at rest.
+        if was_shown != now_shown {
+            self.show_copies();
+        }
         // News over, the next shimmer moment waits a whole period.
         if rearm_on_news_end(was_shown, now_shown) {
             self.arm_shimmer();
@@ -4628,7 +4702,7 @@ mod tests {
     #[test]
     fn drawn_hidden_only_for_full_screen_front() {
         let screen = mac_and_hp()[1].screen;
-        assert!(drawn_hidden(true, false, Some(screen), screen));
+        assert!(drawn_hidden(true, false, &[screen], screen));
         // Within a point of the screen's edges still covers it.
         let near = Rect {
             x: screen.x + 0.5,
@@ -4636,16 +4710,21 @@ mod tests {
             w: screen.w - 1.0,
             h: screen.h - 1.0,
         };
-        assert!(drawn_hidden(true, false, Some(near), screen));
+        assert!(drawn_hidden(true, false, &[near], screen));
         // A zoomed window leaves the menu bar: not full screen.
         let zoomed = Rect {
             y: screen.y + 24.0,
             h: screen.h - 24.0,
             ..screen
         };
-        assert!(!drawn_hidden(true, false, Some(zoomed), screen));
-        assert!(!drawn_hidden(true, false, None, screen));
-        assert!(!drawn_hidden(false, false, Some(screen), screen));
+        assert!(!drawn_hidden(true, false, &[zoomed], screen));
+        assert!(!drawn_hidden(true, false, &[], screen));
+        assert!(!drawn_hidden(false, false, &[screen], screen));
+        // Any window filling it counts, not only the front one: a full
+        // screen video on it while the focus is on another screen.
+        let elsewhere = mac_and_hp()[0].screen;
+        assert!(drawn_hidden(true, false, &[elsewhere, screen], screen));
+        assert!(!drawn_hidden(true, false, &[elsewhere, zoomed], screen));
     }
 
     #[test]
@@ -4653,7 +4732,18 @@ mod tests {
         let screen = mac_and_hp()[1].screen;
         // The shortcut, an add or the card shows it over the full screen
         // app; once that ends it hides again.
-        assert!(!drawn_hidden(true, true, Some(screen), screen));
-        assert!(drawn_hidden(true, false, Some(screen), screen));
+        assert!(!drawn_hidden(true, true, &[screen], screen));
+        assert!(drawn_hidden(true, false, &[screen], screen));
+    }
+
+    #[test]
+    fn news_goes_to_toasts_only_while_no_one_would_see_it() {
+        // The drawn notch hidden over a full screen app, no copy in sight:
+        // toasts and progress windows take the news.
+        assert!(news_unseen(true, false));
+        // A copy in sight shows it; a notch in sight shows it.
+        assert!(!news_unseen(true, true));
+        assert!(!news_unseen(false, false));
+        assert!(!news_unseen(false, true));
     }
 }
