@@ -340,9 +340,12 @@ fn follow_choice(screens: IslandScreens) -> IslandScreens {
 
 /// Whether the drawn notch hides: it is drawn (`drawn`) and the front
 /// window (`front`) fills its `screen`, to within a point, as an app's full
-/// screen does. A real notch never hides; it covers a camera.
-fn drawn_hidden(drawn: bool, front: Option<Rect>, screen: Rect) -> bool {
+/// screen does. A real notch never hides; it covers a camera. An open asked
+/// for (`explicit_open`: the shortcut, an add, the screenshot card) shows
+/// it over the full screen app until that ends.
+fn drawn_hidden(drawn: bool, explicit_open: bool, front: Option<Rect>, screen: Rect) -> bool {
     drawn
+        && !explicit_open
         && front.is_some_and(|f| {
             f.x <= screen.x + 1.0
                 && f.y <= screen.y + 1.0
@@ -757,9 +760,10 @@ pub struct PocketController {
     settle: RefCell<Settle>,
     /// The live island's notch is drawn: its screen has none.
     drawn: Cell<bool>,
-    /// The front window fills the drawn notch's screen; asked at most every
-    /// [`FRONT_CHECK`], and only while the notch is drawn.
-    full_front: Cell<bool>,
+    /// The front window's frame, for the drawn notch to hide over a full
+    /// screen app; asked at most every [`FRONT_CHECK`], and only while the
+    /// notch is drawn.
+    drawn_front: Cell<Option<Rect>>,
     /// When the front window was last asked about for the drawn notch;
     /// `None` to ask at the next sample.
     full_checked: Cell<Option<Instant>>,
@@ -932,7 +936,7 @@ impl PocketController {
             wanted: RefCell::new(None),
             settle: RefCell::new(Settle::new()),
             drawn: Cell::new(drawn),
-            full_front: Cell::new(false),
+            drawn_front: Cell::new(None),
             full_checked: Cell::new(None),
             presented_at: Cell::new(None),
             on_place_dropped: RefCell::new(None),
@@ -1984,8 +1988,16 @@ impl PocketController {
             return;
         }
         // The drawn notch hides in an app's full screen on its screen; a
-        // drag still brings it out.
-        if self.full_screen_front(&home, now) && !dragging {
+        // drag, or an open asked for, still brings it out.
+        if !dragging
+            && self.drawn.get()
+            && drawn_hidden(
+                true,
+                self.pinned_open(now),
+                self.front_of_drawn(now),
+                home.screen,
+            )
+        {
             if self.island.borrow().presence() != Presence::Hidden {
                 debug!("pocket drawn notch hides for a full screen app");
                 self.settle_into(false);
@@ -2264,12 +2276,12 @@ impl PocketController {
         self.home.get().map(|h| screen_key(&h.screen))
     }
 
-    /// Whether the front window fills the screen of the drawn notch at
-    /// `home`, asked at most every [`FRONT_CHECK`] and only while the notch
-    /// is drawn (see [`drawn_hidden`]).
-    fn full_screen_front(&self, home: &IslandHome, now: Instant) -> bool {
+    /// The front window's frame for the drawn notch (see [`drawn_hidden`]),
+    /// asked at most every [`FRONT_CHECK`]; `None` while the notch is not
+    /// drawn, with no call.
+    fn front_of_drawn(&self, now: Instant) -> Option<Rect> {
         if !self.drawn.get() {
-            return false;
+            return None;
         }
         if self
             .full_checked
@@ -2277,12 +2289,9 @@ impl PocketController {
             .is_none_or(|t| now.saturating_duration_since(t) >= FRONT_CHECK)
         {
             self.full_checked.set(Some(now));
-            let full = drawn_hidden(true, self.platform.front_window_frame(), home.screen);
-            if self.full_front.replace(full) != full {
-                debug!("pocket front window fills the drawn notch's screen: {full}");
-            }
+            self.drawn_front.set(self.platform.front_window_frame());
         }
-        self.full_front.get()
+        self.drawn_front.get()
     }
 
     /// Turns the drop box of the island by the clock on or off. On, it shows
@@ -2363,7 +2372,7 @@ impl PocketController {
         };
         if self.drawn.replace(drawn) != drawn {
             // The front window is asked about again for the new screen.
-            self.full_front.set(false);
+            self.drawn_front.set(None);
             self.full_checked.set(None);
         }
         let spot_moved = !dragging && {
@@ -4528,7 +4537,7 @@ mod tests {
     #[test]
     fn drawn_hidden_only_for_full_screen_front() {
         let screen = mac_and_hp()[1].screen;
-        assert!(drawn_hidden(true, Some(screen), screen));
+        assert!(drawn_hidden(true, false, Some(screen), screen));
         // Within a point of the screen's edges still covers it.
         let near = Rect {
             x: screen.x + 0.5,
@@ -4536,15 +4545,24 @@ mod tests {
             w: screen.w - 1.0,
             h: screen.h - 1.0,
         };
-        assert!(drawn_hidden(true, Some(near), screen));
+        assert!(drawn_hidden(true, false, Some(near), screen));
         // A zoomed window leaves the menu bar: not full screen.
         let zoomed = Rect {
             y: screen.y + 24.0,
             h: screen.h - 24.0,
             ..screen
         };
-        assert!(!drawn_hidden(true, Some(zoomed), screen));
-        assert!(!drawn_hidden(true, None, screen));
-        assert!(!drawn_hidden(false, Some(screen), screen));
+        assert!(!drawn_hidden(true, false, Some(zoomed), screen));
+        assert!(!drawn_hidden(true, false, None, screen));
+        assert!(!drawn_hidden(false, false, Some(screen), screen));
+    }
+
+    #[test]
+    fn drawn_hidden_yields_to_an_explicit_open() {
+        let screen = mac_and_hp()[1].screen;
+        // The shortcut, an add or the card shows it over the full screen
+        // app; once that ends it hides again.
+        assert!(!drawn_hidden(true, true, Some(screen), screen));
+        assert!(drawn_hidden(true, false, Some(screen), screen));
     }
 }

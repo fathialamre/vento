@@ -22,8 +22,9 @@ pub(super) fn has_real_notch(homes: &[IslandHome]) -> bool {
 
 /// The home with a notch to draw where the screen has none: the same size
 /// as a real notch scales to the screen's top height, centred at the top.
-/// Only the live island's and the copies' own frames use it, never
-/// `home_for` or `virtual_offered`.
+/// Only the live island's and the copies' own frames use it: it is never
+/// given to the Settings window, `home_for` or `home_by_key`. It does reach
+/// the virtual-island checks, which keeps the island there non-virtual.
 pub(super) fn drawn_notch(home: &IslandHome) -> IslandHome {
     if home.notch.is_some() {
         return *home;
