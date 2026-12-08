@@ -5292,3 +5292,94 @@ export component PocketIsland inherits Window {
         background: root.accent;
     }
 }
+
+// A still copy of the collapsed notch island, in a window of its own on a
+// screen the live island is not on: it shows the same news and the same
+// shimmer moments, and takes no pointer. The window is as wide as the
+// widest the news grows the wings and centred on the island, which sits in
+// its middle (the app places it).
+export component IslandCopy inherits Window {
+    default-font-family: Theme.font-family;
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+
+    in property <length> notch-w;
+    in property <length> top-h;
+    in property <length> wing: 44px;
+    // The news shows on the wings.
+    in property <bool> notch-news: false;
+    // The widest a wing grows (as on the live island).
+    in property <length> most: 260px;
+    // The room under the island for Halo and Sparkle to reach into.
+    in property <length> room: 8px;
+    in property <int> news-stage;
+    in property <int> news-tone;
+    in property <image> news-icon;
+    in property <string> news-text;
+    in property <string> news-sub;
+    in property <string> news-short;
+    in property <string> news-button;
+    in property <bool> news-quiet;
+    in property <int> news-extra;
+    in property <int> shimmer-style: 0;
+    in property <int> shimmer-id: 0;
+    in property <bool> reduce-motion: false;
+
+    width: root.notch-w + 2 * root.most;
+    height: root.top-h + root.room;
+
+    property <bool> news-on: root.notch-news && root.news-stage != 0;
+    property <length> wing-drawn: root.news-on ? wing-news.wing-w : root.wing;
+    animate wing-drawn {
+        duration: root.reduce-motion ? 0ms : 180ms;
+        easing: ease;
+    }
+
+    body := Rectangle {
+        width: min(root.width, root.notch-w + 2 * root.wing-drawn + shimmer.stretch-w);
+        height: root.top-h + shimmer.stretch-h;
+        x: (root.width - self.width) / 2;
+        y: 0px;
+        background: #000000;
+        // Drawn, not clipped: only the bottom corners are round, as on the
+        // live island's notch.
+        border-bottom-left-radius: 10px;
+        border-bottom-right-radius: 10px;
+
+        wing-news := WingNews {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: root.top-h;
+            visible: root.news-on;
+            stage: root.news-stage;
+            tone: root.news-tone;
+            icon: root.news-icon;
+            text: root.news-text;
+            sub: root.news-sub;
+            short: root.news-short;
+            button: root.news-button;
+            quiet: root.news-quiet;
+            extra: root.news-extra;
+            notch-w: root.notch-w;
+            wing: root.wing;
+            most: min(root.most, max(root.wing, (root.width - root.notch-w) / 2));
+            live: root.news-on;
+        }
+    }
+
+    shimmer := Shimmer {
+        x: body.x;
+        y: body.y;
+        w: body.width;
+        h: body.height;
+        style: root.shimmer-style;
+        round: false;
+        play: root.shimmer-id;
+        live: !root.news-on && root.shimmer-style != 0 && !root.reduce-motion;
+        room: 6px;
+        wings: true;
+        gap: root.notch-w;
+    }
+}

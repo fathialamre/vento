@@ -1,0 +1,304 @@
+//! Still copies of the notch island on the screens the live island is not
+//! on: one small window per screen, drawing the collapsed island with the
+//! same news and shimmer, taking no pointer.
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use log::{debug, warn};
+use raw_window_handle::HasWindowHandle;
+use slint::{ComponentHandle, LogicalPosition};
+use vento_platform::{IslandHome, Platform};
+
+use super::geometry::{self, Panel, WING_W, screen_key};
+use super::news::NewsView;
+use super::{stage_index, tone_index};
+use crate::ui::{Icons, IslandCopy};
+
+/// How far the news can widen a copy's wings, as on the live island: its
+/// window is as wide as that, centred on the island.
+const MOST_WING: f64 = 260.0;
+/// The room under a copy's island for a shimmer moment to reach into.
+const ROOM_BELOW: f64 = 8.0;
+
+/// Which screens' copies to create and which to close, so that one exists
+/// for each of `want` and none for any other, given the `have` there are.
+fn plan_sync(have: &[String], want: &[String]) -> (Vec<String>, Vec<String>) {
+    let mut create: Vec<String> = Vec::new();
+    for key in want {
+        if !have.contains(key) && !create.contains(key) {
+            create.push(key.clone());
+        }
+    }
+    let close = have.iter().filter(|k| !want.contains(k)).cloned().collect();
+    (create, close)
+}
+
+/// One copy: its window, and the screen it sits on.
+struct Copy {
+    key: String,
+    window: IslandCopy,
+}
+
+/// The copies of the island on the other screens.
+// Used from the controller's wiring.
+#[allow(dead_code)]
+pub(super) struct CopyIslands {
+    platform: Rc<dyn Platform>,
+    copies: RefCell<Vec<Copy>>,
+    /// What the copies show, kept for a copy made later.
+    news_on: Cell<bool>,
+    news: RefCell<Option<NewsView>>,
+    shimmer_style: Cell<i32>,
+    shimmer_id: Cell<i32>,
+}
+
+#[allow(dead_code)] // used from the controller's wiring
+impl CopyIslands {
+    pub fn new(platform: Rc<dyn Platform>) -> Self {
+        Self {
+            platform,
+            copies: RefCell::new(Vec::new()),
+            news_on: Cell::new(false),
+            news: RefCell::new(None),
+            shimmer_style: Cell::new(0),
+            shimmer_id: Cell::new(0),
+        }
+    }
+
+    /// Makes, moves and closes the copies so there is one on each of
+    /// `homes`' screens, drawn for its home.
+    pub fn sync(&self, homes: &[IslandHome]) {
+        let mut wanted: Vec<(String, &IslandHome)> = Vec::new();
+        for home in homes {
+            let key = screen_key(&home.screen);
+            if !wanted.iter().any(|(k, _)| *k == key) {
+                wanted.push((key, home));
+            }
+        }
+        let want: Vec<String> = wanted.iter().map(|(k, _)| k.clone()).collect();
+        let (create, close) = plan_sync(&self.keys(), &want);
+        self.copies.borrow_mut().retain(|c| {
+            let keep = !close.contains(&c.key);
+            if !keep && let Err(e) = c.window.hide() {
+                warn!("cannot close a copy of the island: {e}");
+            }
+            keep
+        });
+        for key in &create {
+            if let Some((_, home)) = wanted.iter().find(|(k, _)| k == key)
+                && let Some(copy) = self.make(key, home)
+            {
+                self.copies.borrow_mut().push(copy);
+            }
+        }
+        for copy in self.copies.borrow().iter() {
+            if let Some((_, home)) = wanted.iter().find(|(k, _)| *k == copy.key) {
+                self.place(&copy.window, home);
+            }
+        }
+    }
+
+    /// Gives the copies the news, or none for `None` (or while `on` is
+    /// false), only where it differs from what they show.
+    pub fn show_news(&self, on: bool, view: Option<&NewsView>) {
+        let same = self.news_on.get() == on && self.news.borrow().as_ref() == view;
+        if same {
+            return;
+        }
+        self.news_on.set(on);
+        *self.news.borrow_mut() = view.cloned();
+        for copy in self.copies.borrow().iter() {
+            self.apply_news(&copy.window);
+        }
+    }
+
+    /// Sets the style of the shimmer moments the copies play (the live
+    /// island's index), and a number that goes up to play one.
+    pub fn shimmer(&self, style: i32) {
+        if self.shimmer_style.get() == style {
+            return;
+        }
+        self.shimmer_style.set(style);
+        for copy in self.copies.borrow().iter() {
+            self.apply_shimmer(&copy.window);
+        }
+    }
+
+    /// Plays one shimmer moment on every copy.
+    pub fn play_shimmer(&self) {
+        self.shimmer_id
+            .set(self.shimmer_id.get().wrapping_add(1).max(1));
+        for copy in self.copies.borrow().iter() {
+            self.apply_shimmer(&copy.window);
+        }
+    }
+
+    /// Hides the copy on the screen `key` without closing it.
+    pub fn hide_for(&self, key: &str) {
+        if let Some(copy) = self.copies.borrow().iter().find(|c| c.key == key)
+            && let Err(e) = copy.window.hide()
+        {
+            warn!("cannot hide a copy of the island: {e}");
+        }
+    }
+
+    /// Shows the copy on the screen `key` again.
+    pub fn show_for(&self, key: &str) {
+        if let Some(copy) = self.copies.borrow().iter().find(|c| c.key == key)
+            && let Err(e) = copy.window.show()
+        {
+            warn!("cannot show a copy of the island: {e}");
+        }
+    }
+
+    /// The screens that have a copy.
+    pub fn keys(&self) -> Vec<String> {
+        self.copies.borrow().iter().map(|c| c.key.clone()).collect()
+    }
+
+    /// Makes the window of the copy on `key`'s screen: shown, floating over
+    /// the menu bar, never key, keeping its frame, taking no pointer.
+    fn make(&self, key: &str, home: &IslandHome) -> Option<Copy> {
+        let window = match IslandCopy::new() {
+            Ok(w) => w,
+            Err(e) => {
+                warn!("cannot make a copy of the island: {e}");
+                return None;
+            }
+        };
+        crate::appearance::follow(&window, crate::appearance::Look::Direction);
+        window.set_wing(WING_W as f32);
+        window.set_most(MOST_WING as f32);
+        window.set_room(ROOM_BELOW as f32);
+        self.place(&window, home);
+        self.apply_news(&window);
+        self.apply_shimmer(&window);
+        if let Err(e) = window.show() {
+            warn!("cannot show a copy of the island: {e}");
+            return None;
+        }
+        match window.window().window_handle().window_handle() {
+            Ok(handle) => {
+                let raw = handle.as_raw();
+                if let Err(e) = self.platform.make_overlay(raw) {
+                    warn!("cannot float a copy of the island: {e}");
+                }
+                if let Err(e) = self.platform.make_non_key(raw) {
+                    warn!("cannot keep a copy of the island from taking key focus: {e}");
+                }
+                if let Err(e) = self.platform.keep_window_frame(raw) {
+                    warn!("cannot keep a copy of the island's frame: {e}");
+                }
+                if let Err(e) = self.platform.set_input_rects(raw, &[]) {
+                    warn!("cannot make a copy of the island take no pointer: {e}");
+                }
+            }
+            Err(e) => warn!("a copy of the island has no native window: {e}"),
+        }
+        // Placed again now the native window exists.
+        self.place(&window, home);
+        debug!("copy of the island made on {key}");
+        Some(Copy {
+            key: key.to_string(),
+            window,
+        })
+    }
+
+    /// Sizes the copy for `home` and puts it where its island belongs: the
+    /// window centred on the collapsed island, at its top.
+    fn place(&self, window: &IslandCopy, home: &IslandHome) {
+        let f = geometry::frames(home, Panel::List);
+        let (notch_w, top_h) = (f.notch_w as f32, f.top_h as f32);
+        if window.get_notch_w() != notch_w {
+            window.set_notch_w(notch_w);
+        }
+        if window.get_top_h() != top_h {
+            window.set_top_h(top_h);
+        }
+        let width = f.notch_w + 2.0 * MOST_WING;
+        let x = f.collapsed.x + f.collapsed.w / 2.0 - width / 2.0;
+        let pos = LogicalPosition::new(x as f32, f.collapsed.y as f32);
+        let w = window.window();
+        if w.position().to_logical(w.scale_factor()) != pos {
+            w.set_position(pos);
+        }
+    }
+
+    /// Gives `window` what the copies show of the news.
+    fn apply_news(&self, window: &IslandCopy) {
+        let on = self.news_on.get();
+        if window.get_notch_news() != on {
+            window.set_notch_news(on);
+        }
+        let news = self.news.borrow();
+        match news.as_ref() {
+            Some(v) => {
+                let icons = window.global::<Icons>();
+                window.set_news_stage(stage_index(v.stage));
+                window.set_news_tone(tone_index(v.tone));
+                window.set_news_icon(
+                    v.icon
+                        .map(|a| crate::wheel::action_icon(&icons, a))
+                        .unwrap_or_default(),
+                );
+                set_text(window.get_news_text(), &v.text, |t| window.set_news_text(t));
+                set_text(window.get_news_sub(), &v.sub, |t| window.set_news_sub(t));
+                set_text(window.get_news_short(), &v.short_count, |t| {
+                    window.set_news_short(t);
+                });
+                let button = v.button_text.as_deref().unwrap_or_default();
+                set_text(window.get_news_button(), button, |t| {
+                    window.set_news_button(t);
+                });
+                if window.get_news_quiet() != v.quiet_button {
+                    window.set_news_quiet(v.quiet_button);
+                }
+                let extra = i32::try_from(v.extra).unwrap_or(i32::MAX);
+                if window.get_news_extra() != extra {
+                    window.set_news_extra(extra);
+                }
+            }
+            None => {
+                if window.get_news_stage() != 0 {
+                    window.set_news_stage(0);
+                }
+            }
+        }
+    }
+
+    /// Gives `window` the shimmer's style, and its moment to play.
+    fn apply_shimmer(&self, window: &IslandCopy) {
+        let style = self.shimmer_style.get();
+        if window.get_shimmer_style() != style {
+            window.set_shimmer_style(style);
+        }
+        let id = self.shimmer_id.get();
+        if window.get_shimmer_id() != id {
+            window.set_shimmer_id(id);
+        }
+    }
+}
+
+/// Calls `set` with `new` unless the window already has it.
+fn set_text(current: slint::SharedString, new: &str, set: impl FnOnce(slint::SharedString)) {
+    if current.as_str() != new {
+        set(new.into());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn keys(k: &[&str]) -> Vec<String> {
+        k.iter().map(|s| (*s).to_string()).collect()
+    }
+
+    #[test]
+    fn copies_drop_gone_screens() {
+        let (create, close) = plan_sync(&keys(&["a", "b"]), &keys(&["b", "c"]));
+        assert_eq!(create, keys(&["c"]));
+        assert_eq!(close, keys(&["a"]));
+    }
+}
