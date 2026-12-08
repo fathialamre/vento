@@ -38,6 +38,8 @@ fn plan_sync(have: &[String], want: &[String]) -> (Vec<String>, Vec<String>) {
 struct CopyWindow {
     key: String,
     window: IslandCopy,
+    /// Whether the window is shown now; a hidden one stays made.
+    shown: Cell<bool>,
 }
 
 /// The copies of the island on the other screens.
@@ -67,7 +69,7 @@ impl CopyIslands {
     }
 
     /// Makes, moves and closes the copies so there is one on each of
-    /// `homes`' screens, drawn for its home.
+    /// `homes`' screens, drawn for its home. A made copy is shown.
     pub fn sync(&self, homes: &[IslandHome]) {
         let mut wanted: Vec<(String, &IslandHome)> = Vec::new();
         for home in homes {
@@ -102,6 +104,9 @@ impl CopyIslands {
     /// Gives the copies the news, or none for `None` (or while `on` is
     /// false), only where it differs from what they show.
     pub fn show_news(&self, on: bool, view: Option<&NewsView>) {
+        if self.copies.borrow().is_empty() {
+            return;
+        }
         let same = self.news_on.get() == on && self.news.borrow().as_ref() == view;
         if same {
             return;
@@ -144,31 +149,43 @@ impl CopyIslands {
         }
     }
 
-    // Unused: the move closes a copy through `sync`. Kept for a copy that
-    // should hide over a full screen app on its own screen (not built).
-    #[allow(dead_code)]
-    /// Hides the copy on the screen `key` without closing it.
-    pub fn hide_for(&self, key: &str) {
-        if let Some(copy) = self.copies.borrow().iter().find(|c| c.key == key)
-            && let Err(e) = copy.window.hide()
-        {
-            warn!("cannot hide a copy of the island: {e}");
+    /// Shows the copies on the screens in `visible` and hides the others,
+    /// calling the window only for a copy whose state changes (showing
+    /// runs the native setup again).
+    pub fn show_only(&self, visible: &[String]) {
+        for copy in self.copies.borrow().iter() {
+            self.set_shown(copy, visible.contains(&copy.key));
         }
     }
 
-    // Unused, as `hide_for`.
-    #[allow(dead_code)]
-    /// Shows the copy on the screen `key` again.
-    pub fn show_for(&self, key: &str) {
+    /// Shows the copy on the screen `key`, leaving the others as they are.
+    pub fn show_one(&self, key: &str) {
         if let Some(copy) = self.copies.borrow().iter().find(|c| c.key == key) {
+            self.set_shown(copy, true);
+        }
+    }
+
+    /// Shows or hides `copy`, only if its state changes.
+    fn set_shown(&self, copy: &CopyWindow, want: bool) {
+        if copy.shown.replace(want) == want {
+            return;
+        }
+        if want {
             if let Err(e) = copy.window.show() {
                 warn!("cannot show a copy of the island: {e}");
                 return;
             }
             // A hidden window may come back as a new native one: it gets
-            // its overlay settings again, which cost nothing if kept.
+            // its overlay settings again.
             self.set_up_native(&copy.window);
+        } else if let Err(e) = copy.window.hide() {
+            warn!("cannot hide a copy of the island: {e}");
         }
+    }
+
+    /// Whether there is no copy.
+    pub fn is_empty(&self) -> bool {
+        self.copies.borrow().is_empty()
     }
 
     /// The screens that have a copy.
@@ -205,6 +222,7 @@ impl CopyIslands {
         Some(CopyWindow {
             key: key.to_string(),
             window,
+            shown: Cell::new(true),
         })
     }
 
@@ -274,12 +292,10 @@ impl CopyIslands {
                 set_text(window.get_news_short(), &v.short_count, |t| {
                     window.set_news_short(t);
                 });
-                let button = v.button_text.as_deref().unwrap_or_default();
-                set_text(window.get_news_button(), button, |t| {
-                    window.set_news_button(t);
-                });
-                if window.get_news_quiet() != v.quiet_button {
-                    window.set_news_quiet(v.quiet_button);
+                // A copy never has a button.
+                set_text(window.get_news_button(), "", |t| window.set_news_button(t));
+                if window.get_news_quiet() {
+                    window.set_news_quiet(false);
                 }
                 let extra = i32::try_from(v.extra).unwrap_or(i32::MAX);
                 if window.get_news_extra() != extra {

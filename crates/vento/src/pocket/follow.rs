@@ -136,27 +136,36 @@ impl Settle {
     }
 }
 
-/// The homes that show a still copy: with All and a real notch somewhere,
-/// every screen but the live island's, each with a notch.
-pub(super) fn copy_homes(
-    choice: IslandScreens,
-    homes: &[IslandHome],
-    live_key: &str,
-) -> Vec<IslandHome> {
+/// The homes that have a still copy: with All and a real notch somewhere,
+/// every screen (a copy on the live island's screen is made too, and
+/// hidden), each with a notch.
+pub(super) fn copy_homes(choice: IslandScreens, homes: &[IslandHome]) -> Vec<IslandHome> {
     if choice != IslandScreens::All || !has_real_notch(homes) {
         return Vec::new();
     }
+    homes.iter().map(drawn_notch).collect()
+}
+
+/// The screens whose copy is shown: not the live island's (`live_key`), and
+/// not one without a real notch while an app is full screen on it
+/// (`covered`, that screen's key). A copy on a real notch always shows.
+pub(super) fn visible_copies(
+    homes: &[IslandHome],
+    live_key: &str,
+    covered: Option<&str>,
+) -> Vec<String> {
     homes
         .iter()
-        .filter(|h| screen_key(&h.screen) != live_key)
-        .map(drawn_notch)
+        .map(|h| (screen_key(&h.screen), h.notch.is_some()))
+        .filter(|(key, notch)| key != live_key && (*notch || covered != Some(key.as_str())))
+        .map(|(key, _)| key)
         .collect()
 }
 
-/// The screens that show a copy: the keys of [`copy_homes`].
+/// The screens that have a copy: the keys of [`copy_homes`].
 #[cfg(test)]
-fn wanted_copies(choice: IslandScreens, homes: &[IslandHome], live_key: &str) -> Vec<String> {
-    copy_homes(choice, homes, live_key)
+fn wanted_copies(choice: IslandScreens, homes: &[IslandHome]) -> Vec<String> {
+    copy_homes(choice, homes)
         .iter()
         .map(|h| screen_key(&h.screen))
         .collect()
@@ -323,41 +332,46 @@ mod tests {
     fn copies_none_for_notch_and_pointer() {
         let homes = [mac(), hp()];
         for c in [IslandScreens::Notch, IslandScreens::Pointer] {
-            assert!(wanted_copies(c, &homes, &mac_key()).is_empty());
-            assert!(wanted_copies(c, &homes, &hp_key()).is_empty());
+            assert!(wanted_copies(c, &homes).is_empty());
         }
     }
 
     #[test]
     fn copies_none_without_real_notch() {
         let plain = [home(0.0, 1000.0, false), home(1000.0, 1000.0, false)];
-        assert!(wanted_copies(IslandScreens::All, &plain, "x").is_empty());
+        assert!(wanted_copies(IslandScreens::All, &plain).is_empty());
     }
 
     #[test]
-    fn copies_follow_live() {
+    fn copies_on_every_screen() {
         let homes = [mac(), hp()];
         assert_eq!(
-            wanted_copies(IslandScreens::All, &homes, &hp_key()),
-            vec![mac_key()]
+            wanted_copies(IslandScreens::All, &homes),
+            vec![mac_key(), hp_key()]
         );
-        assert_eq!(
-            wanted_copies(IslandScreens::All, &homes, &mac_key()),
-            vec![hp_key()]
-        );
+        let c = copy_homes(IslandScreens::All, &homes);
+        assert_eq!(c, vec![mac(), drawn_notch(&hp())]);
+        assert!(c[1].notch.is_some());
     }
 
     #[test]
-    fn copy_homes_rules() {
+    fn copy_on_the_live_screen_is_hidden() {
         let homes = [mac(), hp()];
-        let c = copy_homes(IslandScreens::All, &homes, &mac_key());
-        assert_eq!(c, vec![drawn_notch(&hp())]);
-        assert!(c[0].notch.is_some());
-        let c = copy_homes(IslandScreens::All, &homes, &hp_key());
-        assert_eq!(c, vec![mac()]);
-        assert!(copy_homes(IslandScreens::Notch, &homes, &mac_key()).is_empty());
-        assert!(copy_homes(IslandScreens::Pointer, &homes, &mac_key()).is_empty());
-        let plain = [home(0.0, 1000.0, false), home(1000.0, 1000.0, false)];
-        assert!(copy_homes(IslandScreens::All, &plain, "x").is_empty());
+        assert_eq!(visible_copies(&homes, &mac_key(), None), vec![hp_key()]);
+        assert_eq!(visible_copies(&homes, &hp_key(), None), vec![mac_key()]);
+    }
+
+    #[test]
+    fn full_screen_hides_a_copy_without_a_real_notch() {
+        let homes = [mac(), hp()];
+        let hp_k = hp_key();
+        assert!(visible_copies(&homes, &mac_key(), Some(&hp_k)).is_empty());
+    }
+
+    #[test]
+    fn full_screen_never_hides_a_real_notch_copy() {
+        let homes = [mac(), hp()];
+        let mac_k = mac_key();
+        assert_eq!(visible_copies(&homes, &hp_key(), Some(&mac_k)), vec![mac_k]);
     }
 }

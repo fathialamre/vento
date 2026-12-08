@@ -813,6 +813,11 @@ pub struct PocketController {
     news_view: RefCell<Option<NewsView>>,
     /// The still copies of the island on the other screens (Every screen).
     copies: copies::CopyIslands,
+    /// The screen an app is full screen on, where that hides its copy.
+    copy_covered: RefCell<Option<String>>,
+    /// Whether a copy on a screen without a real notch makes the front
+    /// window be read, as for the drawn notch.
+    watch_front: Cell<bool>,
     /// What the paused pill's Resume runs: vento resumes.
     on_resume: RefCell<Option<Box<dyn Fn()>>>,
     /// What learns whether the island is the virtual one, when that changes.
@@ -959,6 +964,8 @@ impl PocketController {
             news: RefCell::new(News::default()),
             news_view: RefCell::new(None),
             copies: copies::CopyIslands::new(platform),
+            copy_covered: RefCell::new(None),
+            watch_front: Cell::new(false),
             on_resume: RefCell::new(None),
             on_virtual: RefCell::new(None),
             activity: Cell::new(false),
@@ -1784,6 +1791,8 @@ impl PocketController {
         }
         self.hide_window();
         self.warm.set(true);
+        // The copies on the other screens, for the island's screen now.
+        self.sync_copies();
         debug!("pocket pre-warmed");
     }
 
@@ -1943,6 +1952,7 @@ impl PocketController {
             self.close_activity();
         }
         self.follow_pointer(sample.cursor, now);
+        self.watch_copies(now);
         let Some(home) = self.home.get() else {
             return;
         };
@@ -2280,11 +2290,11 @@ impl PocketController {
         self.home.get().map(|h| screen_key(&h.screen))
     }
 
-    /// The front window's frame for the drawn notch (see [`drawn_hidden`]),
-    /// asked at most every [`FRONT_CHECK`]; `None` while the notch is not
-    /// drawn, with no call.
+    /// The front window's frame for the drawn notch and for the copies
+    /// without a real notch (see [`drawn_hidden`]), asked at most every
+    /// [`FRONT_CHECK`]; `None` while neither needs it, with no call.
     fn front_of_drawn(&self, now: Instant) -> Option<Rect> {
-        if !self.drawn.get() {
+        if !self.drawn.get() && !self.watch_front.get() {
             return None;
         }
         if self
@@ -2372,7 +2382,7 @@ impl PocketController {
         };
         *self.homes.borrow_mut() = homes;
         let Some(home) = home else {
-            self.sync_copies(None);
+            self.copies.sync(&[]);
             return;
         };
         if self.drawn.replace(drawn) != drawn {
@@ -2389,25 +2399,71 @@ impl PocketController {
             debug!("pocket home is now {home:?}, {:?}", self.spot.get());
             let leaving = self.home.get().map(|h| screen_key(&h.screen));
             self.home.set(Some(home));
-            if leaving.is_some_and(|k| k != screen_key(&home.screen)) {
-                // The island leaves a screen: its copy is up there first,
+            if let Some(key) = leaving.filter(|k| *k != screen_key(&home.screen)) {
+                // The island leaves a screen: its copy shows there first,
                 // and the screen it goes to keeps its own until the live
                 // window is placed, so neither blinks empty.
-                self.sync_copies(Some(""));
+                self.copies.show_one(&key);
             }
             self.apply_home(&home);
         }
-        self.sync_copies(Some(&screen_key(&home.screen)));
+        self.sync_copies();
     }
 
-    /// Makes the copies match the screens that show one with the live
-    /// island on `live` (`None`: none; `Some("")`: on no screen, so every
-    /// screen has one).
-    fn sync_copies(&self, live: Option<&str>) {
-        let copies = live.map_or_else(Vec::new, |key| {
-            follow::copy_homes(follow_choice(self.screens.get()), &self.homes.borrow(), key)
-        });
+    /// Makes the copies match the screens (one on each, with Every screen
+    /// and a real notch somewhere), and shows each but the live island's.
+    fn sync_copies(&self) {
+        let copies = follow::copy_homes(follow_choice(self.screens.get()), &self.homes.borrow());
         self.copies.sync(&copies);
+        self.show_copies();
+        self.copy_news(self.window.get_notch_news());
+    }
+
+    /// Shows the copies that are to show now and hides the others, calling
+    /// a window only when its state changes.
+    fn show_copies(&self) {
+        if self.copies.is_empty() {
+            return;
+        }
+        let Some(live) = self.live_key() else {
+            return;
+        };
+        let visible = follow::visible_copies(
+            &self.homes.borrow(),
+            &live,
+            self.copy_covered.borrow().as_deref(),
+        );
+        self.copies.show_only(&visible);
+    }
+
+    /// Hides the copy on a screen without a real notch while an app is full
+    /// screen there. The front window is read (at most every
+    /// [`FRONT_CHECK`]) only while such a copy shows; never otherwise.
+    fn watch_copies(&self, now: Instant) {
+        if self.copies.is_empty() {
+            return;
+        }
+        let covered = {
+            let homes = self.homes.borrow();
+            let live = self.live_key().unwrap_or_default();
+            let plain = homes
+                .iter()
+                .any(|h| h.notch.is_none() && screen_key(&h.screen) != live);
+            self.watch_front.set(plain);
+            if plain {
+                let front = self.front_of_drawn(now);
+                homes
+                    .iter()
+                    .find(|h| h.notch.is_none() && drawn_hidden(true, false, front, h.screen))
+                    .map(|h| screen_key(&h.screen))
+            } else {
+                None
+            }
+        };
+        if *self.copy_covered.borrow() != covered {
+            *self.copy_covered.borrow_mut() = covered;
+        }
+        self.show_copies();
     }
 
     /// The grip of the open virtual island is pressed: a drag starts from
@@ -3407,14 +3463,10 @@ impl PocketController {
         self.copy_news(on);
     }
 
-    /// Gives the copies the news the window shows on the wings (`on`),
-    /// without its button: a copy never has one.
+    /// Gives the copies the news the window shows on the wings (`on`); a
+    /// copy draws no button.
     fn copy_news(&self, on: bool) {
-        let view = self.news_view.borrow().clone().map(|mut v| {
-            v.button_text = None;
-            v
-        });
-        self.copies.show_news(on, view.as_ref());
+        self.copies.show_news(on, self.news_view.borrow().as_ref());
     }
 
     /// Tells the window whether the circle's news pill rests as the round
