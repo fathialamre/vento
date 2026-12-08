@@ -78,7 +78,8 @@ use crate::drag;
 use add::{AddPlan, Entry, Failure, Print, SavedPrints, plan_new, saved_content, store};
 use clip::ClipController;
 use clip_view::{ClipView, set_rows_in_place, view_index};
-use follow::{FollowBlock, Settle, has_real_notch, may_follow, screen_at};
+pub(crate) use follow::has_real_notch;
+use follow::{FollowBlock, Settle, may_follow, screen_at};
 use geometry::{
     Frames, NewsRects, VirtualSpot, drag_spot, frames, hits, hold, home_at, hover_event,
     interactive_rects, island_inputs, screen_key, virtual_frames, virtual_mid_x, window_frame,

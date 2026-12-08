@@ -16,7 +16,7 @@ pub(super) const FOLLOW_SETTLE: Duration = Duration::from_millis(200);
 
 /// Whether any screen has a real notch; without one the island never
 /// follows.
-pub(super) fn has_real_notch(homes: &[IslandHome]) -> bool {
+pub(crate) fn has_real_notch(homes: &[IslandHome]) -> bool {
     homes.iter().any(|h| h.notch.is_some())
 }
 

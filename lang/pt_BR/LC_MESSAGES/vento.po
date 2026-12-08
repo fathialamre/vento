@@ -61,7 +61,7 @@ msgstr "3. Solte sobre qualquer ação da roda."
 msgid "; "
 msgstr "; "
 
-#: crates/vento/ui/settings_pages.slint:1344
+#: crates/vento/ui/settings_pages.slint:1349
 msgid "A place for each screen"
 msgstr "Um lugar para cada tela"
 
@@ -73,7 +73,7 @@ msgstr "Um pequeno brilho de vez em quando enquanto a ilha repousa"
 msgid "A wheel of quick actions that opens under the file you are dragging."
 msgstr "Uma roda de ações rápidas que se abre sob o arquivo que você está arrastando."
 
-#: crates/vento/src/settings_window/mod.rs:217
+#: crates/vento/src/settings_window/mod.rs:218
 msgid "About"
 msgstr "Sobre"
 
@@ -137,7 +137,7 @@ msgstr "AirDrop"
 msgid "All"
 msgstr "Todos"
 
-#: crates/vento/ui/settings_pages.slint:1326
+#: crates/vento/ui/settings_pages.slint:1331
 msgid "Along the top edge, or drag the open island's top bar"
 msgstr "Ao longo da borda superior, ou arraste a barra de cima da ilha aberta"
 
@@ -173,7 +173,7 @@ msgstr "Nos meus cortes"
 msgid "Audio"
 msgstr "Áudio"
 
-#: crates/vento/src/settings_window/mod.rs:1806
+#: crates/vento/src/settings_window/mod.rs:1820
 msgid "Automatic (system language)"
 msgstr "Automático (idioma do sistema)"
 
@@ -237,7 +237,7 @@ msgstr "Ocupado — ainda trabalhando"
 msgid "By kind"
 msgstr "Por tipo"
 
-#: crates/vento/src/settings_window/mod.rs:1985
+#: crates/vento/src/settings_window/mod.rs:2005
 msgid "By the clock"
 msgstr "Junto ao relógio"
 
@@ -277,7 +277,7 @@ msgstr "Cancelado"
 msgid "Cannot keep the computer awake"
 msgstr "Não é possível manter o computador acordado"
 
-#: crates/vento/ui/settings_pages.slint:1792
+#: crates/vento/ui/settings_pages.slint:1813
 msgid "Card stays for"
 msgstr "O cartão fica por"
 
@@ -285,7 +285,7 @@ msgstr "O cartão fica por"
 msgid "Case"
 msgstr "Maiúsculas"
 
-#: crates/vento/ui/settings_pages.slint:1334
+#: crates/vento/ui/settings_pages.slint:1339
 msgid "Centre"
 msgstr "Centro"
 
@@ -293,7 +293,7 @@ msgstr "Centro"
 msgid "Change"
 msgstr "Alterar"
 
-#: crates/vento/ui/settings_window.slint:319
+#: crates/vento/ui/settings_window.slint:323
 msgid "Changed your mind? Click Undo on the notice."
 msgstr "Mudou de ideia? Clique em Desfazer no aviso."
 
@@ -309,31 +309,31 @@ msgstr "Muda as letras de cada nome"
 msgid "Changes the part after the last dot"
 msgstr "Muda a parte depois do último ponto"
 
-#: crates/vento/ui/settings_pages.slint:2197
+#: crates/vento/ui/settings_pages.slint:2218
 msgid "Check for updates automatically"
 msgstr "Verificar atualizações automaticamente"
 
-#: crates/vento/ui/settings_pages.slint:2088
+#: crates/vento/ui/settings_pages.slint:2109
 msgid "Check for updates now"
 msgstr "Verificar atualizações agora"
 
-#: crates/vento/ui/settings_pages.slint:2087
+#: crates/vento/ui/settings_pages.slint:2108
 msgid "Check now"
 msgstr "Verificar agora"
 
-#: crates/vento/src/settings_window/mod.rs:137
+#: crates/vento/src/settings_window/mod.rs:138
 msgid "Checked today at {time}"
 msgstr "Verificado hoje às {time}"
 
-#: crates/vento/src/settings_window/mod.rs:141
+#: crates/vento/src/settings_window/mod.rs:142
 msgid "Checked {date}"
 msgstr "Verificado em {date}"
 
-#: crates/vento/src/settings_window/mod.rs:116
+#: crates/vento/src/settings_window/mod.rs:117
 msgid "Checking for updates…"
 msgstr "Verificando atualizações…"
 
-#: crates/vento/ui/settings_pages.slint:2093
+#: crates/vento/ui/settings_pages.slint:2114
 msgid "Checking…"
 msgstr "Verificando…"
 
@@ -357,15 +357,15 @@ msgstr "Círculo"
 msgid "Clear"
 msgstr "Limpar"
 
-#: crates/vento/ui/settings_pages.slint:1549
+#: crates/vento/ui/settings_pages.slint:1570
 msgid "Clear history"
 msgstr "Limpar histórico"
 
-#: crates/vento/ui/settings_pages.slint:1553
+#: crates/vento/ui/settings_pages.slint:1574
 msgid "Clear…"
 msgstr "Limpar…"
 
-#: crates/vento/ui/settings_window.slint:333
+#: crates/vento/ui/settings_window.slint:337
 msgid "Click a copy to put it back on the clipboard, then paste it anywhere."
 msgstr "Clique em uma cópia para devolvê-la à área de transferência e cole onde quiser."
 
@@ -373,7 +373,7 @@ msgstr "Clique em uma cópia para devolvê-la à área de transferência e cole 
 msgid "Click between pages to add or remove a cut · {pieces}"
 msgstr "Clique entre as páginas para adicionar ou remover um corte · {pieces}"
 
-#: crates/vento/ui/settings_window.slint:354
+#: crates/vento/ui/settings_window.slint:358
 msgid "Click the Vento icon, then the Keep Awake tile, to start or stop it."
 msgstr "Clique no ícone do Vento e depois no bloco Manter acordado para ativar ou desativar."
 
@@ -385,7 +385,7 @@ msgstr "Área de transferência"
 msgid "Clipboard history"
 msgstr "Histórico de cópias"
 
-#: crates/vento/ui/settings_pages.slint:1530
+#: crates/vento/ui/settings_pages.slint:1551
 msgid "Clipboard shortcut"
 msgstr "Atalho do histórico"
 
@@ -393,7 +393,7 @@ msgstr "Atalho do histórico"
 msgid "Close preview"
 msgstr "Fechar visualização"
 
-#: crates/vento/ui/settings_pages.slint:1625
+#: crates/vento/ui/settings_pages.slint:1646
 msgid "Colours of the Quick panel and this window"
 msgstr "Cores do painel rápido e desta janela"
 
@@ -475,7 +475,7 @@ msgstr[1] "{n} itens copiados para {dest}"
 msgid "Copy"
 msgstr "Copiar"
 
-#: crates/vento/ui/settings_window.slint:331
+#: crates/vento/ui/settings_window.slint:335
 msgid "Copy as usual: Vento remembers what you copy."
 msgstr "Copie como sempre: o Vento lembra o que você copia."
 
@@ -487,11 +487,11 @@ msgstr "Copiar da tela"
 msgid "Copy from screen needs Screen Recording"
 msgstr "Copiar da tela precisa de Gravação de Tela"
 
-#: crates/vento/ui/settings_pages.slint:1727
+#: crates/vento/ui/settings_pages.slint:1748
 msgid "Copy from screen shortcut"
 msgstr "Atalho de Copiar da tela"
 
-#: crates/vento/src/settings_window/mod.rs:1791
+#: crates/vento/src/settings_window/mod.rs:1805
 msgid "Copy from screen uses this shortcut"
 msgstr "Copiar da tela usa este atalho"
 
@@ -529,7 +529,7 @@ msgstr "Não foi possível adicionar ao Bolso: {reason}"
 msgid "Couldn't archive: {reason}"
 msgstr "Não foi possível compactar: {reason}"
 
-#: crates/vento/src/settings_window/mod.rs:118
+#: crates/vento/src/settings_window/mod.rs:119
 msgid "Couldn't check for updates"
 msgstr "Não foi possível verificar atualizações"
 
@@ -585,7 +585,7 @@ msgstr "Não foi possível abrir o PDF: {reason}"
 msgid "Couldn't open the terminal: {reason}"
 msgstr "Não foi possível abrir o terminal: {reason}"
 
-#: crates/vento/src/pocket/mod.rs:155
+#: crates/vento/src/pocket/mod.rs:159
 msgid "Couldn't open: {reason}"
 msgstr "Não foi possível abrir: {reason}"
 
@@ -625,11 +625,11 @@ msgstr "Não foi possível renomear: {reason}"
 msgid "Couldn't replace Vento"
 msgstr "Não foi possível substituir o Vento"
 
-#: crates/vento/src/settings_window/mod.rs:1772
+#: crates/vento/src/settings_window/mod.rs:1786
 msgid "Couldn't save settings: {error}"
 msgstr "Não foi possível salvar os ajustes: {error}"
 
-#: crates/vento/src/pocket/mod.rs:2930
+#: crates/vento/src/pocket/mod.rs:3240
 msgid "Couldn't save the Pocket: {error}"
 msgstr "Não foi possível salvar o Bolso: {error}"
 
@@ -693,7 +693,7 @@ msgstr "Desenvolvedor"
 msgid "Digits"
 msgstr "Dígitos"
 
-#: crates/vento/ui/settings_pages.slint:1722
+#: crates/vento/ui/settings_pages.slint:1743
 msgid "Dims the screen so you can pick the text to copy"
 msgstr "Escurece a tela para você escolher o texto a copiar"
 
@@ -717,11 +717,11 @@ msgstr "Baixando {v}…"
 msgid "Drag a file, press {key}"
 msgstr "Arraste um arquivo e pressione {key}"
 
-#: crates/vento/ui/settings_window.slint:339
+#: crates/vento/ui/settings_window.slint:343
 msgid "Drag a rectangle over the text you want and let go."
 msgstr "Arraste um retângulo sobre o texto desejado e solte."
 
-#: crates/vento/ui/settings_window.slint:311
+#: crates/vento/ui/settings_window.slint:315
 msgid "Drag a row by its grip to change where the action sits."
 msgstr "Arraste uma linha pela alça para mudar a posição da ação."
 
@@ -731,7 +731,7 @@ msgid_plural "Drag all {n}"
 msgstr[0] "Arrastar {n}"
 msgstr[1] "Arrastar todos os {n}"
 
-#: crates/vento/ui/settings_window.slint:326
+#: crates/vento/ui/settings_window.slint:330
 msgid "Drag items from the island into any folder or app. Removing one never deletes your file."
 msgstr "Arraste itens da ilha para qualquer pasta ou app. Remover um item nunca apaga seu arquivo."
 
@@ -784,6 +784,10 @@ msgstr "Todas as ações"
 #: crates/vento/ui/pdf.slint:1141
 msgid "Every page"
 msgstr "Cada página"
+
+#: crates/vento/ui/settings_pages.slint:1505
+msgid "Every screen"
+msgstr "Todas as telas"
 
 #: crates/vento/src/pdf/logic.rs:525
 msgid "Every {n} page"
@@ -869,6 +873,10 @@ msgstr "Pastas que você usa com frequência"
 msgid "Follow Reduce motion"
 msgstr "Seguir Reduzir movimento"
 
+#: crates/vento/ui/settings_pages.slint:1505
+msgid "Follow the pointer"
+msgstr "Seguir o ponteiro"
+
 #: crates/vento/ui/pdf.slint:1235
 msgid "Format"
 msgstr "Formato"
@@ -881,11 +889,11 @@ msgstr "GB"
 msgid "GNOME loads Vento's extension when you log in. Until then Vento cannot see your drags."
 msgstr "O GNOME carrega a extensão do Vento quando você entra na sessão. Até lá, o Vento não vê o que você arrasta."
 
-#: crates/vento/ui/settings_pages.slint:2261
+#: crates/vento/ui/settings_pages.slint:2282
 msgid "GPL-3.0-only. Wheel icons are from Tabler Icons 3.49.0, MIT-licensed."
 msgstr "GPL-3.0-only. Os ícones da roda são do Tabler Icons 3.49.0, sob licença MIT."
 
-#: crates/vento/src/settings_window/mod.rs:207
+#: crates/vento/src/settings_window/mod.rs:208
 msgid "General"
 msgstr "Geral"
 
@@ -893,7 +901,7 @@ msgstr "Geral"
 msgid "Get it"
 msgstr "Baixar"
 
-#: crates/vento/ui/settings_pages.slint:1396
+#: crates/vento/ui/settings_pages.slint:1401
 msgid "Ghost"
 msgstr "Fantasma"
 
@@ -905,7 +913,7 @@ msgstr "O GitHub respondeu {code}"
 msgid "GitHub's answer couldn't be read"
 msgstr "Não foi possível ler a resposta do GitHub"
 
-#: crates/vento/ui/settings_pages.slint:1357
+#: crates/vento/ui/settings_pages.slint:1362
 msgid "Glass"
 msgstr "Vidro"
 
@@ -925,7 +933,7 @@ msgstr "Segure em Converter para escolher um formato"
 msgid "Hold on Move"
 msgstr "Segurar em Mover"
 
-#: crates/vento/ui/settings_window.slint:312
+#: crates/vento/ui/settings_window.slint:316
 msgid "Hold on Move, Copy to or Convert for a moment to open a ring of choices."
 msgstr "Segure em Mover, Copiar para ou Converter por um instante para abrir um anel de opções."
 
@@ -937,7 +945,7 @@ msgstr "Colmeia"
 msgid "Hour"
 msgstr "Hora"
 
-#: crates/vento/ui/settings_pages.slint:1698
+#: crates/vento/ui/settings_pages.slint:1719
 msgid "How Copy path writes the path"
 msgstr "Como Copiar caminho escreve o caminho"
 
@@ -949,7 +957,7 @@ msgstr "Quanto tempo segurar em Mover, Copiar para ou Converter antes de o anel 
 msgid "How often"
 msgstr "Frequência"
 
-#: crates/vento/ui/settings_pages.slint:1358
+#: crates/vento/ui/settings_pages.slint:1363
 msgid "How solid the island is while resting"
 msgstr "Quão sólida fica a ilha em repouso"
 
@@ -957,7 +965,7 @@ msgstr "Quão sólida fica a ilha em repouso"
 msgid "How the actions sit around the pointer"
 msgstr "Como as ações ficam em volta do ponteiro"
 
-#: crates/vento/ui/settings_pages.slint:1312
+#: crates/vento/ui/settings_pages.slint:1317
 msgid "How the island looks while resting"
 msgstr "Como a ilha aparece em repouso"
 
@@ -981,7 +989,7 @@ msgstr "Imagens"
 msgid "Improved"
 msgstr "Melhorado"
 
-#: crates/vento/src/settings_window/mod.rs:1987
+#: crates/vento/src/settings_window/mod.rs:2007
 msgid "In the top bar"
 msgstr "Na barra superior"
 
@@ -1009,7 +1017,7 @@ msgstr "Dentro de uma pasta que também será renomeada"
 msgid "Install Vento with its setup to update it"
 msgstr "Instale o Vento com o instalador dele para atualizá-lo"
 
-#: crates/vento/src/settings_window/mod.rs:212
+#: crates/vento/src/settings_window/mod.rs:213
 msgid "Island"
 msgstr "Ilha"
 
@@ -1067,7 +1075,7 @@ msgstr "Idioma"
 msgid "Layout"
 msgstr "Layout"
 
-#: crates/vento/ui/settings_pages.slint:1334
+#: crates/vento/ui/settings_pages.slint:1339
 msgid "Left"
 msgstr "Esquerda"
 
@@ -1081,23 +1089,23 @@ msgstr[1] "{n} itens que não existem mais ficaram de fora"
 msgid "Less {}"
 msgstr "Menos {}"
 
-#: crates/vento/ui/settings_window.slint:317
+#: crates/vento/ui/settings_window.slint:321
 msgid "Let go on Move in the wheel and pick a folder."
 msgstr "Solte sobre Mover na roda e escolha uma pasta."
 
-#: crates/vento/ui/settings_window.slint:324
+#: crates/vento/ui/settings_window.slint:328
 msgid "Let go on Pocket in the wheel: the file waits in the island at the top of the screen."
 msgstr "Solte sobre Bolso na roda: o arquivo espera na ilha, no topo da tela."
 
-#: crates/vento/ui/settings_window.slint:305
+#: crates/vento/ui/settings_window.slint:309
 msgid "Let go on an action in the wheel, or anywhere else to drop the file as usual."
 msgstr "Solte sobre uma ação da roda, ou em qualquer outro lugar para soltar o arquivo como sempre."
 
-#: crates/vento/ui/settings_pages.slint:1984
+#: crates/vento/ui/settings_pages.slint:2005
 msgid "Let the screen turn off"
 msgstr "Deixar a tela desligar"
 
-#: crates/vento/ui/settings_pages.slint:2246
+#: crates/vento/ui/settings_pages.slint:2267
 msgid "Licenses"
 msgstr "Licenças"
 
@@ -1105,7 +1113,7 @@ msgstr "Licenças"
 msgid "Light"
 msgstr "Claro"
 
-#: crates/vento/ui/settings_pages.slint:1610
+#: crates/vento/ui/settings_pages.slint:1631
 msgid "Light, dark, or as your system is set"
 msgstr "Claro, escuro ou como o sistema estiver"
 
@@ -1253,11 +1261,11 @@ msgstr "Novo"
 msgid "New extension"
 msgstr "Nova extensão"
 
-#: crates/vento/ui/settings_pages.slint:1944
+#: crates/vento/ui/settings_pages.slint:1965
 msgid "New time"
 msgstr "Nova duração"
 
-#: crates/vento/src/main.rs:1179
+#: crates/vento/src/main.rs:1180
 msgid "New: try the Virtual island in Settings › Island"
 msgstr "Novo: experimente a ilha virtual em Ajustes › Ilha"
 
@@ -1289,7 +1297,7 @@ msgstr "Sem brilho nem tremor, com transições simples quando o sistema pede me
 msgid "No text found"
 msgstr "Nenhum texto encontrado"
 
-#: crates/vento/ui/settings_pages.slint:1897
+#: crates/vento/ui/settings_pages.slint:1918
 msgid "No times"
 msgstr "Nenhuma duração"
 
@@ -1297,9 +1305,13 @@ msgstr "Nenhuma duração"
 msgid "None found"
 msgstr "Nada encontrado"
 
-#: crates/vento/ui/settings_pages.slint:1482
+#: crates/vento/ui/settings_pages.slint:1487
 msgid "Not available on this screen"
 msgstr "Indisponível nesta tela"
+
+#: crates/vento/ui/settings_pages.slint:1505
+msgid "Notch screen"
+msgstr "Tela com notch"
 
 #: crates/vento-core/src/share.rs:54
 msgid "Notes"
@@ -1357,11 +1369,11 @@ msgstr "Frequentemente"
 msgid "Oldest first"
 msgstr "Mais antigo primeiro"
 
-#: crates/vento/ui/settings_pages.slint:2198
+#: crates/vento/ui/settings_pages.slint:2219
 msgid "Once a day, from GitHub"
 msgstr "Uma vez por dia, pelo GitHub"
 
-#: crates/vento/ui/settings_pages.slint:1985
+#: crates/vento/ui/settings_pages.slint:2006
 msgid "Only the computer stays awake; the screen dims and locks as usual"
 msgstr "Só o computador fica acordado; a tela escurece e bloqueia como sempre"
 
@@ -1377,7 +1389,7 @@ msgstr "Só quando o Bolso tem itens"
 msgid "Open"
 msgstr "Abrir"
 
-#: crates/vento/ui/settings_pages.slint:1836
+#: crates/vento/ui/settings_pages.slint:1857
 msgid "Open Privacy & Security"
 msgstr "Abrir Privacidade e Segurança"
 
@@ -1413,11 +1425,11 @@ msgstr "Abrir arquivo de ajustes"
 msgid "Open the Pocket"
 msgstr "Abrir o Bolso"
 
-#: crates/vento/ui/settings_window.slint:349
+#: crates/vento/ui/settings_window.slint:353
 msgid "Open the Screenshots tab in the island to see your recent screenshots."
 msgstr "Abra a aba Capturas de tela na ilha para ver suas capturas recentes."
 
-#: crates/vento/ui/settings_pages.slint:2238
+#: crates/vento/ui/settings_pages.slint:2259
 msgid "Open the Welcome setup"
 msgstr "Abrir a configuração inicial"
 
@@ -1431,7 +1443,7 @@ msgid_plural "Opened {n} PDFs; skipped {m}: {reason}"
 msgstr[0] "{n} PDF aberto; {m} ignorados: {reason}"
 msgstr[1] "{n} PDFs abertos; {m} ignorados: {reason}"
 
-#: crates/vento/ui/settings_pages.slint:1524
+#: crates/vento/ui/settings_pages.slint:1545
 msgid "Opens the clipboard history"
 msgstr "Abre o histórico de cópias"
 
@@ -1439,11 +1451,11 @@ msgstr "Abre o histórico de cópias"
 msgid "Opens the island on the Pocket"
 msgstr "Abre a ilha no Bolso"
 
-#: crates/vento/ui/settings_window.slint:318
+#: crates/vento/ui/settings_window.slint:322
 msgid "Or hold on Move for a moment: a ring of your pinned and recent folders opens. Let go on one."
 msgstr "Ou segure em Mover por um instante: abre-se um anel com suas pastas fixadas e recentes. Solte sobre uma delas."
 
-#: crates/vento/ui/settings_window.slint:304
+#: crates/vento/ui/settings_window.slint:308
 msgid "Or shake the pointer quickly back and forth while dragging, if Shake to open is on."
 msgstr "Ou sacuda o ponteiro rapidamente de um lado para o outro enquanto arrasta, se Sacudir para abrir estiver ativado."
 
@@ -1497,7 +1509,7 @@ msgstr "Escolha uma ferramenta para começar"
 msgid "Pick a tool, or a rule above, to set it here"
 msgstr "Escolha uma ferramenta, ou uma regra acima, para defini-la aqui"
 
-#: crates/vento/ui/settings_window.slint:355
+#: crates/vento/ui/settings_window.slint:359
 msgid "Pick how long under the tile, or leave it on until you stop it."
 msgstr "Escolha a duração abaixo do bloco ou deixe ativado até você desativar."
 
@@ -1517,7 +1529,7 @@ msgstr "Fixar {}"
 msgid "Pinned"
 msgstr "Fixadas"
 
-#: crates/vento/ui/settings_pages.slint:1550
+#: crates/vento/ui/settings_pages.slint:1571
 msgid "Pinned copies stay"
 msgstr "As cópias fixadas ficam"
 
@@ -1525,7 +1537,7 @@ msgstr "As cópias fixadas ficam"
 msgid "Pinned folders sit on the ring of Move and Copy to."
 msgstr "As pastas fixadas ficam no anel de Mover e Copiar para."
 
-#: crates/vento/ui/settings_pages.slint:1325
+#: crates/vento/ui/settings_pages.slint:1330
 msgid "Place"
 msgstr "Posição"
 
@@ -1533,11 +1545,11 @@ msgstr "Posição"
 msgid "Place cuts"
 msgstr "Marcar cortes"
 
-#: crates/vento/ui/settings_pages.slint:1703
+#: crates/vento/ui/settings_pages.slint:1724
 msgid "Plain"
 msgstr "Simples"
 
-#: crates/vento/src/settings_window/mod.rs:1989
+#: crates/vento/src/settings_window/mod.rs:2009
 msgid "Plain pill"
 msgstr "Pílula simples"
 
@@ -1557,19 +1569,19 @@ msgstr "Atalho do Bolso"
 msgid "Press a shortcut…"
 msgstr "Pressione um atalho…"
 
-#: crates/vento/ui/settings_pages.slint:1655
+#: crates/vento/ui/settings_pages.slint:1676
 msgid "Press it while dragging a file to open the wheel"
 msgstr "Pressione-a enquanto arrasta um arquivo para abrir a roda"
 
-#: crates/vento/ui/settings_window.slint:332
+#: crates/vento/ui/settings_window.slint:336
 msgid "Press {} to open the history."
 msgstr "Pressione {} para abrir o histórico."
 
-#: crates/vento/ui/settings_window.slint:325
+#: crates/vento/ui/settings_window.slint:329
 msgid "Press {} to open the island at any time, and drop more files on it."
 msgstr "Pressione {} para abrir a ilha a qualquer momento e solte mais arquivos nela."
 
-#: crates/vento/ui/settings_window.slint:338
+#: crates/vento/ui/settings_window.slint:342
 msgid "Press {}: the screen dims."
 msgstr "Pressione {}: a tela escurece."
 
@@ -1619,7 +1631,7 @@ msgstr "Pronto para reiniciar"
 msgid "Recent"
 msgstr "Recentes"
 
-#: crates/vento/ui/settings_pages.slint:1511
+#: crates/vento/ui/settings_pages.slint:1532
 msgid "Remember what you copy"
 msgstr "Lembrar o que você copia"
 
@@ -1719,7 +1731,7 @@ msgstr "Retomar"
 msgid "Reverse"
 msgstr "Inverter"
 
-#: crates/vento/ui/settings_pages.slint:1334
+#: crates/vento/ui/settings_pages.slint:1339
 msgid "Right"
 msgstr "Direita"
 
@@ -1777,11 +1789,15 @@ msgstr[1] "{n} imagens salvas em {folder}"
 msgid "Screen"
 msgstr "Tela"
 
+#: crates/vento/ui/settings_pages.slint:1500
+msgid "Screens"
+msgstr "Telas"
+
 #: crates/vento/ui/pocket.slint:2411
 msgid "Screenshot saved"
 msgstr "Captura de tela salva"
 
-#: crates/vento/src/settings_window/mod.rs:215
+#: crates/vento/src/settings_window/mod.rs:216
 msgid "Screenshots"
 msgstr "Capturas de tela"
 
@@ -1817,7 +1833,7 @@ msgstr "Enviar por Mensagens"
 msgid "Separator"
 msgstr "Separador"
 
-#: crates/vento/ui/settings_pages.slint:2234
+#: crates/vento/ui/settings_pages.slint:2255
 msgid "Set up Vento again"
 msgstr "Configurar o Vento de novo"
 
@@ -1825,7 +1841,7 @@ msgstr "Configurar o Vento de novo"
 msgid "Settings"
 msgstr "Ajustes"
 
-#: crates/vento/ui/settings_pages.slint:2222
+#: crates/vento/ui/settings_pages.slint:2243
 msgid "Settings file"
 msgstr "Arquivo de ajustes"
 
@@ -1837,11 +1853,11 @@ msgstr "Ajustes…"
 msgid "Several folders"
 msgstr "Várias pastas"
 
-#: crates/vento/ui/settings_pages.slint:1670
+#: crates/vento/ui/settings_pages.slint:1691
 msgid "Shake the pointer while dragging to open the wheel"
 msgstr "Sacuda o ponteiro enquanto arrasta para abrir a roda"
 
-#: crates/vento/ui/settings_pages.slint:1669
+#: crates/vento/ui/settings_pages.slint:1690
 msgid "Shake to open"
 msgstr "Sacudir para abrir"
 
@@ -1861,7 +1877,7 @@ msgstr "Compartilhar via AirDrop"
 msgid "Share…"
 msgstr "Compartilhar…"
 
-#: crates/vento/ui/settings_pages.slint:1703
+#: crates/vento/ui/settings_pages.slint:1724
 msgid "Shell-quoted"
 msgstr "Com aspas de shell"
 
@@ -1873,7 +1889,7 @@ msgstr "Brilho"
 msgid "Shortcut"
 msgstr "Atalho"
 
-#: crates/vento/ui/settings_pages.slint:1778
+#: crates/vento/ui/settings_pages.slint:1799
 msgid "Show a card when a screenshot is saved"
 msgstr "Mostrar um cartão quando uma captura de tela for salva"
 
@@ -1901,11 +1917,11 @@ msgstr "Mostrar no Finder"
 msgid "Show jobs in the island"
 msgstr "Mostrar as tarefas na ilha"
 
-#: crates/vento/ui/settings_pages.slint:1766
+#: crates/vento/ui/settings_pages.slint:1787
 msgid "Show screenshots in the island"
 msgstr "Mostrar capturas de tela na ilha"
 
-#: crates/vento/ui/settings_pages.slint:1881
+#: crates/vento/ui/settings_pages.slint:1902
 msgid "Shown under the Keep Awake tile, with Until stopped and Until…"
 msgstr "Exibidas sob o bloco Manter acordado, com Até desativar e Até…"
 
@@ -1933,7 +1949,7 @@ msgstr "Arquivo menor"
 msgid "Smallest first"
 msgstr "Menor primeiro"
 
-#: crates/vento/ui/settings_pages.slint:1412
+#: crates/vento/ui/settings_pages.slint:1417
 msgid "Solid"
 msgstr "Sólido"
 
@@ -1983,7 +1999,7 @@ msgstr "Iniciar"
 msgid "Start Keep Awake"
 msgstr "Ativar Manter acordado"
 
-#: crates/vento/ui/settings_window.slint:303
+#: crates/vento/ui/settings_window.slint:307
 msgid "Start dragging a file, then press {} while still dragging."
 msgstr "Comece a arrastar um arquivo e pressione {} ainda arrastando."
 
@@ -2019,11 +2035,11 @@ msgstr "Armazenado neste computador sem criptografia. Cópias que gerenciadores 
 msgid "Sweep"
 msgstr "Varredura"
 
-#: crates/vento/src/main.rs:1142
+#: crates/vento/src/main.rs:1143
 msgid "Switch Screen Recording on again for Copy from screen"
 msgstr "Ative de novo a Gravação de Tela para Copiar da tela"
 
-#: crates/vento/ui/settings_window.slint:310
+#: crates/vento/ui/settings_window.slint:314
 msgid "Switch an action on to show it on the wheel, or off to hide it."
 msgstr "Ative uma ação para mostrá-la na roda, ou desative para ocultá-la."
 
@@ -2035,11 +2051,11 @@ msgstr "Sistema"
 msgid "TB"
 msgstr "TB"
 
-#: crates/vento/ui/settings_window.slint:347
+#: crates/vento/ui/settings_window.slint:351
 msgid "Take a screenshot as usual, with {}."
 msgstr "Faça uma captura de tela como sempre, com {}."
 
-#: crates/vento/ui/settings_window.slint:348
+#: crates/vento/ui/settings_window.slint:352
 msgid "Take a screenshot with your system's screenshot key."
 msgstr "Faça uma captura de tela com a tecla de captura do sistema."
 
@@ -2055,11 +2071,11 @@ msgstr "Terminal"
 msgid "Text"
 msgstr "Texto"
 
-#: crates/vento/src/settings_window/mod.rs:1790
+#: crates/vento/src/settings_window/mod.rs:1804
 msgid "The Clipboard uses this shortcut"
 msgstr "O histórico de cópias usa este atalho"
 
-#: crates/vento/src/settings_window/mod.rs:1789
+#: crates/vento/src/settings_window/mod.rs:1803
 msgid "The Pocket uses this shortcut"
 msgstr "O Bolso usa este atalho"
 
@@ -2071,7 +2087,7 @@ msgstr "Não foi possível abrir o download"
 msgid "The download didn't match its checksum"
 msgstr "O download não confere com a soma de verificação"
 
-#: crates/vento/ui/settings_pages.slint:1345
+#: crates/vento/ui/settings_pages.slint:1350
 msgid "The island remembers where it sits on every screen"
 msgstr "A ilha lembra o seu lugar em cada tela"
 
@@ -2091,11 +2107,11 @@ msgstr "O original continua como está."
 msgid "The short setup on the first launch"
 msgstr "A configuração rápida na primeira abertura"
 
-#: crates/vento/ui/settings_window.slint:340
+#: crates/vento/ui/settings_window.slint:344
 msgid "The text is on your clipboard, ready to paste. Esc cancels."
 msgstr "O texto está na área de transferência, pronto para colar. Esc cancela."
 
-#: crates/vento/ui/settings_pages.slint:1969
+#: crates/vento/ui/settings_pages.slint:1990
 msgid "The tile starts"
 msgstr "O bloco inicia"
 
@@ -2111,15 +2127,15 @@ msgstr "Não foi possível instalar a atualização."
 msgid "Theme"
 msgstr "Tema"
 
-#: crates/vento/src/settings_window/mod.rs:1788
+#: crates/vento/src/settings_window/mod.rs:1802
 msgid "This shortcut can't be used"
 msgstr "Este atalho não pode ser usado"
 
-#: crates/vento/src/pocket/mod.rs:1290
+#: crates/vento/src/pocket/mod.rs:1384
 msgid "Those items are no longer there"
 msgstr "Esses itens não estão mais lá"
 
-#: crates/vento/ui/settings_pages.slint:1880
+#: crates/vento/ui/settings_pages.slint:1901
 msgid "Times in the panel"
 msgstr "Durações no painel"
 
@@ -2147,7 +2163,7 @@ msgstr "Itens demais para renomear de uma vez (5.000 no máximo)"
 msgid "Trash"
 msgstr "Lixo"
 
-#: crates/vento/ui/settings_pages.slint:1654
+#: crates/vento/ui/settings_pages.slint:1675
 msgid "Trigger"
 msgstr "Tecla de ativação"
 
@@ -2171,7 +2187,7 @@ msgstr "Converta imagens para outro formato"
 msgid "Turn on GNOME extensions for Vento"
 msgstr "Ative as extensões do GNOME para o Vento"
 
-#: crates/vento/ui/settings_window.slint:345
+#: crates/vento/ui/settings_window.slint:349
 msgid "Turn on Show screenshots in the island."
 msgstr "Ative Mostrar capturas de tela na ilha."
 
@@ -2223,7 +2239,7 @@ msgstr "Desafixar"
 msgid "Unpin {}"
 msgstr "Desafixar {}"
 
-#: crates/vento/src/settings_window/mod.rs:1394
+#: crates/vento/src/settings_window/mod.rs:1408
 msgid "Until stopped"
 msgstr "Até desativar"
 
@@ -2231,7 +2247,7 @@ msgstr "Até desativar"
 msgid "Until…"
 msgstr "Até…"
 
-#: crates/vento/ui/settings_pages.slint:1956
+#: crates/vento/ui/settings_pages.slint:1977
 msgid "Up to 6 times"
 msgstr "Até 6 durações"
 
@@ -2255,11 +2271,11 @@ msgstr "Atualizado da versão {v}"
 msgid "Updates"
 msgstr "Atualizações"
 
-#: crates/vento/src/settings_window/mod.rs:1786
+#: crates/vento/src/settings_window/mod.rs:1800
 msgid "Use a modifier with a letter or digit"
 msgstr "Use uma tecla modificadora com uma letra ou um dígito"
 
-#: crates/vento/ui/settings_pages.slint:1885
+#: crates/vento/ui/settings_pages.slint:1906
 msgid "Use the usual times"
 msgstr "Usar as durações padrão"
 
@@ -2283,7 +2299,7 @@ msgstr "Progresso da compactação do Vento"
 msgid "Vento as a whole"
 msgstr "O Vento como um todo"
 
-#: crates/vento/ui/settings_pages.slint:1828
+#: crates/vento/ui/settings_pages.slint:1849
 msgid "Vento can't read this folder."
 msgstr "O Vento não consegue ler esta pasta."
 
@@ -2351,7 +2367,7 @@ msgstr "Vento {v} disponível"
 msgid "Vento {v} is downloaded"
 msgstr "Vento {v} baixado"
 
-#: crates/vento/ui/settings_pages.slint:2173
+#: crates/vento/ui/settings_pages.slint:2194
 msgid "Version {}"
 msgstr "Versão {}"
 
@@ -2359,19 +2375,19 @@ msgstr "Versão {}"
 msgid "Video"
 msgstr "Vídeo"
 
-#: crates/vento/ui/settings_pages.slint:2213
+#: crates/vento/ui/settings_pages.slint:2234
 msgid "View"
 msgstr "Ver"
 
-#: crates/vento/ui/settings_pages.slint:2250
+#: crates/vento/ui/settings_pages.slint:2271
 msgid "View licenses"
 msgstr "Ver licenças"
 
-#: crates/vento/ui/settings_pages.slint:2214
+#: crates/vento/ui/settings_pages.slint:2235
 msgid "View what's new"
 msgstr "Ver novidades"
 
-#: crates/vento/ui/settings_pages.slint:1301
+#: crates/vento/ui/settings_pages.slint:1306
 msgid "Virtual island"
 msgstr "Ilha virtual"
 
@@ -2383,7 +2399,7 @@ msgstr "Configuração inicial"
 msgid "Welcome to Vento"
 msgstr "Bem-vindo ao Vento"
 
-#: crates/vento/ui/settings_pages.slint:1970
+#: crates/vento/ui/settings_pages.slint:1991
 msgid "What a click on the Keep Awake tile, or Start Keep Awake in the menu, starts"
 msgstr "O que um clique no bloco Manter acordado, ou em Ativar Manter acordado no menu, inicia"
 
@@ -2395,7 +2411,7 @@ msgstr "O que você mais faz?"
 msgid "What's new in Vento"
 msgstr "Novidades do Vento"
 
-#: crates/vento/ui/settings_pages.slint:2210
+#: crates/vento/ui/settings_pages.slint:2231
 msgid "What's new in {}"
 msgstr "Novidades da {}"
 
@@ -2411,15 +2427,19 @@ msgstr "Quando o Bolso abrir, mostrar"
 msgid "Where"
 msgstr "Local"
 
-#: crates/vento/ui/settings_pages.slint:1296
+#: crates/vento/ui/settings_pages.slint:1301
 msgid "Where the Pocket, Clipboard and Screenshots live on this screen"
 msgstr "Onde ficam o Bolso, a Área de transferência e as Capturas de tela nesta tela"
 
-#: crates/vento/ui/settings_pages.slint:1683
+#: crates/vento/ui/settings_pages.slint:1704
 msgid "Where the Terminal action opens"
 msgstr "Onde a ação Terminal abre"
 
-#: crates/vento/ui/settings_window.slint:356
+#: crates/vento/ui/settings_pages.slint:1501
+msgid "Where the island shows when another screen is connected."
+msgstr "Onde a ilha aparece quando outra tela está conectada."
+
+#: crates/vento/ui/settings_window.slint:360
 msgid "While it runs, a small cup shows beside the Vento icon."
 msgstr "Enquanto está ativo, uma pequena xícara aparece ao lado do ícone do Vento."
 
@@ -2463,7 +2483,7 @@ msgstr "Tudo pronto"
 msgid "You're offline"
 msgstr "Você está offline"
 
-#: crates/vento/src/settings_window/mod.rs:113
+#: crates/vento/src/settings_window/mod.rs:114
 msgid "You're up to date"
 msgstr "O Vento está atualizado"
 
@@ -2479,11 +2499,11 @@ msgstr "Seu Mac segue os ajustes de energia de sempre"
 msgid "Your computer follows its usual energy settings"
 msgstr "Seu computador segue os ajustes de energia de sempre"
 
-#: crates/vento/src/settings_window/mod.rs:1764
+#: crates/vento/src/settings_window/mod.rs:1778
 msgid "Your settings file can't be read ({error}); changing a setting here will replace it"
 msgstr "Não é possível ler seu arquivo de ajustes ({error}); mudar um ajuste aqui vai substituí-lo"
 
-#: crates/vento/src/settings_window/mod.rs:1748
+#: crates/vento/src/settings_window/mod.rs:1762
 msgid "Your settings file has an error on line {line}: {message}; changing a setting here will replace it"
 msgstr "Seu arquivo de ajustes tem um erro na linha {line}: {message}; mudar um ajuste aqui vai substituí-lo"
 
@@ -2535,7 +2555,7 @@ msgstr "não é possível remover da pasta somente leitura {dir}"
 msgid "cannot start"
 msgstr "não foi possível iniciar"
 
-#: crates/vento/src/pocket/mod.rs:2600
+#: crates/vento/src/pocket/mod.rs:2903
 msgid "cannot start copying: {reason}"
 msgstr "não foi possível começar a copiar: {reason}"
 
@@ -2579,7 +2599,7 @@ msgstr "erro interno"
 msgid "interrupted"
 msgstr "interrompido"
 
-#: crates/vento-core/src/settings.rs:1137
+#: crates/vento-core/src/settings.rs:1173
 msgid "invalid shortcut \"{spec}\""
 msgstr "atalho inválido \"{spec}\""
 
@@ -2615,11 +2635,11 @@ msgstr "bloqueado"
 msgid "lowercase"
 msgstr "minúsculas"
 
-#: crates/vento/ui/settings_pages.slint:1848
+#: crates/vento/ui/settings_pages.slint:1869
 msgid "macOS saves a screenshot about 5 seconds late while its floating thumbnail is on. To get the card at once, turn off Show Floating Thumbnail in the Screenshot app (⇧⌘5) → Options."
 msgstr "O macOS salva a captura de tela uns 5 segundos depois enquanto a miniatura flutuante está ativada. Para ver o cartão na hora, desative Mostrar Miniatura Flutuante no app Captura de Tela (⇧⌘5) → Opções."
 
-#: crates/vento/src/settings_window/mod.rs:1787
+#: crates/vento/src/settings_window/mod.rs:1801
 msgid "macOS uses this shortcut"
 msgstr "O macOS usa este atalho"
 
@@ -2787,7 +2807,7 @@ msgstr "{h} h {m} min"
 msgid "{items} · {changes}"
 msgstr "{items} · {changes}"
 
-#: crates/vento/src/settings_window/mod.rs:1779
+#: crates/vento/src/settings_window/mod.rs:1793
 msgid "{ms} ms"
 msgstr "{ms} ms"
 
@@ -2809,7 +2829,7 @@ msgstr[1] "{name} + {n} outros"
 msgid "{name} is locked"
 msgstr "{name} está bloqueado"
 
-#: crates/vento/src/main.rs:1224
+#: crates/vento/src/main.rs:1225
 msgid "{name} shortcut unavailable: {reason}"
 msgstr "Atalho de {name} indisponível: {reason}"
 
@@ -2921,7 +2941,7 @@ msgid_plural "{n} problems"
 msgstr[0] "{n} problema"
 msgstr[1] "{n} problemas"
 
-#: crates/vento/src/settings_window/mod.rs:2017
+#: crates/vento/src/settings_window/mod.rs:2037
 msgid "{n} s"
 msgstr "{n} s"
 

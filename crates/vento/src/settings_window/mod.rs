@@ -37,10 +37,10 @@ use vento_core::i18n::errors::io_reason;
 use vento_core::i18n::{LANGUAGES, fill, lookup, tr, trc};
 use vento_core::paths::PathFormat;
 use vento_core::settings::{
-    Appearance, CARD_SECS_MAX, CARD_SECS_MIN, IslandMode, IslandPlace, IslandShape, IslandSpot,
-    MAX_MOVE_HOLD_MS, MAX_PINNED, MIN_MOVE_HOLD_MS, MOVE_HOLD_STEP_MS, PocketView, Settings,
-    SettingsError, ShimmerEvery, ShimmerStyle, ThemeName, clamp_glass, is_reserved_shortcut,
-    move_row, parse_shortcut,
+    Appearance, CARD_SECS_MAX, CARD_SECS_MIN, IslandMode, IslandPlace,
+    IslandScreens as ScreensChoice, IslandShape, IslandSpot, MAX_MOVE_HOLD_MS, MAX_PINNED,
+    MIN_MOVE_HOLD_MS, MOVE_HOLD_STEP_MS, PocketView, Settings, SettingsError, ShimmerEvery,
+    ShimmerStyle, ThemeName, clamp_glass, is_reserved_shortcut, move_row, parse_shortcut,
 };
 use vento_core::shimmer::motion_reduced;
 use vento_core::trigger::{Modifier, Modifiers};
@@ -752,6 +752,14 @@ impl SettingsWindowController {
             }
         });
         let this = self.this.clone();
+        window.on_island_screens_chosen(move |i| {
+            if let (Some(controller), Some(screens)) =
+                (this.upgrade(), choice(&ScreensChoice::ALL, i))
+            {
+                controller.apply(|s| s.island_screens = screens);
+            }
+        });
+        let this = self.this.clone();
         window.on_island_place_chosen(move |i| {
             if let (Some(controller), Some(place)) = (this.upgrade(), choice(&IslandPlace::ALL, i))
             {
@@ -1353,6 +1361,11 @@ impl SettingsWindowController {
         }
         window.set_island_virtual(settings.island_mode == IslandMode::Virtual);
         window.set_island_shape(choice_index(&IslandShape::ALL, settings.island_shape));
+        window.set_island_screens_shown(screens_row_shown(
+            cfg!(target_os = "macos"),
+            &self.platform.island_homes(),
+        ));
+        window.set_island_screens(choice_index(&ScreensChoice::ALL, settings.island_screens));
         // A free spot has no segment chosen.
         window.set_island_place(
             match settings.island_spot(screens.key(settings).as_deref()) {
@@ -1968,6 +1981,12 @@ impl IslandScreens {
     }
 }
 
+/// Whether the Island page offers the Screens row: on a Mac with a notch
+/// screen, the one island that follows or repeats; nowhere else.
+fn screens_row_shown(macos: bool, homes: &[IslandHome]) -> bool {
+    macos && crate::pocket::has_real_notch(homes)
+}
+
 /// Whether the island at `home` is notch-style (a Mac notch, or the room
 /// GNOME's top bar keeps): it shows jobs and shimmers on its wings, so the
 /// Island page offers those rows, also under the Island menu where the
@@ -2457,6 +2476,24 @@ mod tests {
             slot: None,
             tray_corner: None,
         }
+    }
+
+    #[test]
+    fn screens_row_only_with_a_notch() {
+        let notch = IslandHome {
+            notch: Some(Rect {
+                x: 560.0,
+                y: 0.0,
+                w: 160.0,
+                h: 24.0,
+            }),
+            ..plain_home()
+        };
+        assert!(screens_row_shown(true, &[plain_home(), notch]));
+        assert!(!screens_row_shown(true, &[plain_home()]));
+        assert!(!screens_row_shown(true, &[]));
+        // Never off a Mac, whatever the screens have.
+        assert!(!screens_row_shown(false, &[notch]));
     }
 
     #[test]
