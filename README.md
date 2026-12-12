@@ -98,7 +98,7 @@ More in [Your first drag](guide/first-drag.md).
       <br><b><a href="guide/screenshots.md">Screenshots</a></b>: a card for each new screenshot: drag it, copy its text, or mark it up.
     </td>
     <td valign="top">
-      <a href="guide/settings.md"><img src="site/assets/quick-awake.png" alt="Vento's Quick panel under the menu bar icon: Keep Awake is on for 47 more minutes"></a>
+      <a href="guide/settings.md"><img src="site/assets/quick-awake.png" width="230" alt="Vento's Quick panel under the menu bar icon: Keep Awake is on for 47 more minutes"></a>
       <br><b><a href="guide/settings.md">Quick panel</a></b>: Copy text, the clipboard, Keep Awake and more, one click from the menu bar.
     </td>
   </tr>
@@ -116,7 +116,8 @@ including Arabic from right to left. Everything is in the [guide](guide/README.m
 **Does Vento need special permissions?**
 On macOS, no Accessibility and no Input Monitoring. Only
 [Copy from screen](guide/copy-from-screen.md) asks for Screen Recording, the first
-time you use it.
+time you use it, and [Screenshots](guide/screenshots.md), if you turn it on, may
+ask to see the folder your screenshots are saved in.
 
 **Does it send anything about me?**
 No. On macOS and Windows it asks GitHub once a day whether a new version exists,
