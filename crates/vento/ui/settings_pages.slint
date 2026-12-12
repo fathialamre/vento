@@ -1256,6 +1256,10 @@ export component IslandPage inherits VerticalLayout {
     // Where the virtual island sits: 0 Left, 1 Centre, 2 Right, -1 a free
     // spot between them. Left is always the physical left.
     in property <int> place;
+    // The Screens row (a Mac with a notch screen): whether it shows, and
+    // 0 the notch screen, 1 follow the pointer, 2 every screen.
+    in property <bool> screens-shown;
+    in property <int> screens;
     // Whether each screen keeps its own place.
     in property <bool> each-screen;
     // How it looks while resting: 0 Island, 1 Circle.
@@ -1282,6 +1286,7 @@ export component IslandPage inherits VerticalLayout {
     callback mode-chosen(int);
     callback shape-chosen(int);
     callback place-chosen(int);
+    callback screens-chosen(int);
     callback each-screen-toggled(bool);
     callback glass-changed(int);
     callback shimmer-chosen(int);
@@ -1486,6 +1491,22 @@ export component IslandPage inherits VerticalLayout {
     if !root.offered && !root.notch: SettingRow {
         label: @tr("Virtual island");
         description: @tr("Not available on this screen");
+    }
+
+    if root.screens-shown: VerticalLayout {
+        RowSeparator { }
+
+        SettingRow {
+            label: @tr("Screens");
+            description: @tr("Where the island shows when another screen is connected.");
+
+            Segmented {
+                width: 330px;
+                items: [@tr("Notch screen"), @tr("Follow the pointer"), @tr("Every screen")];
+                current: root.screens;
+                chosen(i) => { root.screens-chosen(i); }
+            }
+        }
     }
 }
 

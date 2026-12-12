@@ -257,9 +257,36 @@ fn counts_as_front(layer: i64, pid: i64, ours: i64) -> bool {
 /// global points: `kCGWindowBounds` is already in those. Reads no window
 /// contents, so needs no Screen Recording permission. Any thread.
 pub(super) fn front_window_frame() -> Option<Rect> {
+    let mut front = None;
+    // Front to back: the first window that counts is the front one.
+    each_counting_frame(|r| {
+        front = Some(r);
+        false
+    });
+    front
+}
+
+/// The frames of every normal window of another app on screen, front to
+/// back, in top-left global points: the windows [`front_window_frame`]
+/// picks the first of. One window list read. Any thread.
+pub(super) fn on_screen_window_frames() -> Vec<Rect> {
+    let mut frames = Vec::new();
+    each_counting_frame(|r| {
+        frames.push(r);
+        true
+    });
+    frames
+}
+
+/// Calls `f` with the frame of each window on screen, front to back, that
+/// counts as an app's normal window (see [`counts_as_front`]) and is not
+/// invisible, until `f` returns false. One read of the window list.
+fn each_counting_frame(mut f: impl FnMut(Rect) -> bool) {
     let options =
         CGWindowListOption::OptionOnScreenOnly | CGWindowListOption::ExcludeDesktopElements;
-    let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID)?;
+    let Some(list) = CGWindowListCopyWindowInfo(options, kCGNullWindowID) else {
+        return;
+    };
     // SAFETY: the window list is an array of dictionaries keyed by strings.
     let list =
         unsafe { CFRetained::cast_unchecked::<CFArray<CFDictionary<CFString, CFType>>>(list) };
@@ -294,8 +321,13 @@ pub(super) fn front_window_frame() -> Option<Rect> {
             h: r.size.height,
         })
     };
-    // Front to back: the first window that counts is the front one.
-    list.iter().find_map(|w| frame(&w))
+    for window in list.iter() {
+        if let Some(r) = frame(&window)
+            && !f(r)
+        {
+            return;
+        }
+    }
 }
 
 /// Bring the app to the front so a modal panel can take focus.
@@ -328,6 +360,15 @@ mod tests {
         if let Some(f) = front_window_frame() {
             assert!(f.w > 0.0 && f.h > 0.0);
         }
+    }
+
+    #[test]
+    fn every_on_screen_window_has_a_size() {
+        assert!(
+            on_screen_window_frames()
+                .iter()
+                .all(|f| f.w > 0.0 && f.h > 0.0)
+        );
     }
 
     #[test]

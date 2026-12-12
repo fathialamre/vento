@@ -148,6 +148,12 @@ island_place_each_screen = true
 # Island: the place of each screen is the [island_places] table at the end of
 # this file (a table header must come after all the plain keys)
 
+# Island: which screens the island shows on, on a Mac with a notch screen:
+# "notch" (only the notch screen), "pointer" (the screen the pointer is on) or
+# "all" (every screen). Any other value is read as "notch". Other Macs, and
+# Windows and Linux, ignore it
+island_screens = "notch"
+
 # Island: the virtual island's shape: "island" (a pill) or "circle" (a disc
 # that stretches into a pill only to say something). Any other value is read
 # as "island"

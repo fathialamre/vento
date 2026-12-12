@@ -231,6 +231,37 @@ fn lenient_shape<'de, D: serde::Deserializer<'de>>(d: D) -> Result<IslandShape, 
     })
 }
 
+/// Which screens the notch island shows on, while a screen with a notch is
+/// connected: there only, the one the pointer is on, or that one and a still
+/// copy on every other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IslandScreens {
+    /// Only the screen with a notch.
+    #[default]
+    Notch,
+    /// The screen the pointer is on.
+    Pointer,
+    /// Every screen.
+    All,
+}
+
+impl IslandScreens {
+    /// Every choice, in the order the Settings window lists them.
+    pub const ALL: [Self; 3] = [Self::Notch, Self::Pointer, Self::All];
+}
+
+/// Reads [`IslandScreens`], taking a value it does not know as the default
+/// instead of failing the whole file.
+fn lenient_screens<'de, D: serde::Deserializer<'de>>(d: D) -> Result<IslandScreens, D::Error> {
+    let text = String::deserialize(d)?;
+    Ok(match text.as_str() {
+        "pointer" => IslandScreens::Pointer,
+        "all" => IslandScreens::All,
+        _ => IslandScreens::Notch,
+    })
+}
+
 /// The shimmer the virtual island plays now and then while it rests.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -373,6 +404,8 @@ pub struct Settings {
     pub island_places: BTreeMap<String, ScreenPlace>,
     /// How the virtual island looks while it rests.
     pub island_shape: IslandShape,
+    /// Which screens the notch island shows on (see [`IslandScreens`]).
+    pub island_screens: IslandScreens,
     /// How solid the virtual island is while resting, in percent (100 =
     /// solid), from [`GLASS_MIN`] to [`GLASS_MAX`] in steps of [`GLASS_STEP`].
     pub island_glass: u32,
@@ -520,6 +553,7 @@ impl Default for Settings {
             island_screen: None,
             island_places: BTreeMap::new(),
             island_shape: IslandShape::Island,
+            island_screens: IslandScreens::Notch,
             island_glass: GLASS_DEFAULT,
             island_shimmer: ShimmerStyle::Sweep,
             island_shimmer_every: ShimmerEvery::Sometimes,
@@ -581,6 +615,8 @@ struct RawSettings {
     island_places: BTreeMap<String, ScreenPlace>,
     #[serde(deserialize_with = "lenient_shape")]
     island_shape: IslandShape,
+    #[serde(deserialize_with = "lenient_screens")]
+    island_screens: IslandScreens,
     island_glass: u32,
     #[serde(deserialize_with = "lenient_shimmer")]
     island_shimmer: ShimmerStyle,
@@ -749,6 +785,7 @@ impl From<&Settings> for RawSettings {
             island_screen: s.island_screen.clone(),
             island_places: s.island_places.clone(),
             island_shape: s.island_shape,
+            island_screens: s.island_screens,
             island_glass: s.island_glass,
             island_shimmer: s.island_shimmer,
             island_shimmer_every: s.island_shimmer_every,
@@ -869,6 +906,7 @@ impl From<RawSettings> for Settings {
             island_screen: raw.island_screen,
             island_places: raw.island_places,
             island_shape: raw.island_shape,
+            island_screens: raw.island_screens,
             island_glass: clamp_glass(raw.island_glass),
             island_shimmer: raw.island_shimmer,
             island_shimmer_every: raw.island_shimmer_every,
@@ -1710,6 +1748,50 @@ mod tests {
         .unwrap();
         let s = Settings::try_load(&path).unwrap();
         assert_eq!(s.island_shape, IslandShape::Island);
+        // The rest of the file is still read.
+        assert_eq!(s.island_place, IslandPlace::Left);
+    }
+
+    #[test]
+    fn island_screens_defaults_to_notch() {
+        assert_eq!(Settings::default().island_screens, IslandScreens::Notch);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.toml");
+        std::fs::write(&path, "island_place = \"left\"\n").unwrap();
+        let s = Settings::try_load(&path).unwrap();
+        assert_eq!(s.island_screens, IslandScreens::Notch);
+        let first = crate::welcome::first_settings(&["en-US".into()]);
+        assert_eq!(first.island_screens, IslandScreens::Notch);
+    }
+
+    #[test]
+    fn island_screens_round_trips() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.toml");
+        let s = Settings {
+            island_screens: IslandScreens::All,
+            ..Settings::default()
+        };
+        s.save(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("island_screens = \"all\""), "{text}");
+        assert_eq!(
+            Settings::try_load(&path).unwrap().island_screens,
+            IslandScreens::All
+        );
+    }
+
+    #[test]
+    fn island_screens_garbage_falls_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.toml");
+        std::fs::write(
+            &path,
+            "island_screens = \"both\"\nisland_place = \"left\"\n",
+        )
+        .unwrap();
+        let s = Settings::try_load(&path).unwrap();
+        assert_eq!(s.island_screens, IslandScreens::Notch);
         // The rest of the file is still read.
         assert_eq!(s.island_place, IslandPlace::Left);
     }

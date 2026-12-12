@@ -12,6 +12,11 @@ applies everywhere. An entry may end with where to find it, as a sentence
 such as `Settings → About.` The Arabic text is in `CHANGELOG.ar.md`, with the
 same versions and the same keys.
 
+## [Unreleased]
+
+### Added
+- Pocket: On a Mac with a notch screen, the island can follow the pointer to the screen you are on, or show on every screen. Settings → Island → Screens.
+
 ## [0.3.1] - 2026-11-05
 
 ### Summary

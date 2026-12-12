@@ -103,6 +103,9 @@ export component SettingsWindow inherits Window {
     in property <string> classic-label;
     in property <int> island-shape;
     in property <int> island-place;
+    // The Screens row: whether it shows, and which of the three is chosen.
+    in property <bool> island-screens-shown;
+    in property <int> island-screens;
     in property <bool> island-each-screen;
     in property <int> island-glass;
     // The virtual island's shimmer: its style and how often (as the
@@ -218,6 +221,7 @@ export component SettingsWindow inherits Window {
     callback island-mode-chosen(int);
     callback island-shape-chosen(int);
     callback island-place-chosen(int);
+    callback island-screens-chosen(int);
     callback island-each-screen-toggled(bool);
     callback island-glass-changed(int);
     callback island-shimmer-chosen(int);
@@ -508,6 +512,8 @@ export component SettingsWindow inherits Window {
                                 classic-label: root.classic-label;
                                 shape: root.island-shape;
                                 place: root.island-place;
+                                screens-shown: root.island-screens-shown;
+                                screens: root.island-screens;
                                 each-screen: root.island-each-screen;
                                 glass: root.island-glass;
                                 shimmer: root.island-shimmer;
@@ -521,6 +527,7 @@ export component SettingsWindow inherits Window {
                                 mode-chosen(i) => { root.island-mode-chosen(i); }
                                 shape-chosen(i) => { root.island-shape-chosen(i); }
                                 place-chosen(i) => { root.island-place-chosen(i); }
+                                screens-chosen(i) => { root.island-screens-chosen(i); }
                                 each-screen-toggled(on) => { root.island-each-screen-toggled(on); }
                                 glass-changed(v) => { root.island-glass-changed(v); }
                                 shimmer-chosen(i) => { root.island-shimmer-chosen(i); }
