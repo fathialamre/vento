@@ -69,6 +69,11 @@ pub(super) fn opens(_path: &Path) -> Result<(), ConvertError> {
     Err(unsupported())
 }
 
+/// Always fails: HEIF is not read on Windows.
+pub(super) fn size(_path: &Path) -> Result<(u32, u32), ConvertError> {
+    Err(unsupported())
+}
+
 /// What `read` would hand back; never made on Windows.
 #[allow(dead_code)]
 pub(super) struct Decoded {
@@ -106,6 +111,10 @@ mod tests {
         assert!(!can_write());
         assert!(matches!(
             opens(Path::new("x.heic")),
+            Err(ConvertError::Unsupported(_))
+        ));
+        assert!(matches!(
+            size(Path::new("x.heic")),
             Err(ConvertError::Unsupported(_))
         ));
     }

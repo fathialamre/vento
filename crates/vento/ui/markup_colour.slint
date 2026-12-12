@@ -1,0 +1,289 @@
+// The Markup window's colour popover: a wheel of hues (around) and
+// saturations (from the centre) to click or drag on, a Brightness slider
+// that darkens it, an Opacity slider, a Hex field, a swatch of the colour
+// and the eyedropper. Rust owns the colour: every value here is shown as
+// given, and every change is asked for through a callback (Rust keeps the
+// colour being dragged apart from the committed one and commits at the
+// release).
+
+import { LineText, Theme } from "theme.slint";
+import { Slider } from "controls.slint";
+import { Card, PopoverHead } from "window_parts.slint";
+
+// A one-line field for `#rrggbb`. It reports every edit and, on Enter or
+// when it loses the keyboard, asks Rust to settle (valid text is kept as
+// the colour, anything else is replaced by the colour's own). Made of a
+// `TextInput` like the other popovers' fields, so it follows the
+// Appearance setting.
+component HexField inherits Rectangle {
+    in property <string> value;
+    in property <string> label;
+    callback edited(string);
+    callback accepted(string);
+
+    height: 28px;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.border;
+    background: Theme.selected;
+
+    init => { input.text = root.value; }
+
+    // A new colour from Rust: the field follows it unless it shows it.
+    changed value => {
+        if (input.text != root.value) {
+            input.text = root.value;
+        }
+    }
+
+    TouchArea {
+        mouse-cursor: MouseCursor.text;
+        clicked => { input.focus(); }
+    }
+
+    input := TextInput {
+        x: 8px;
+        width: parent.width - 16px;
+        height: 100%;
+        vertical-alignment: center;
+        // A hex code reads left to right in every language.
+        horizontal-alignment: left;
+        color: Theme.text;
+        font-size: 12px;
+        selection-background-color: Theme.accent-soft;
+        selection-foreground-color: Theme.text;
+        single-line: true;
+        accessible-label: root.label;
+        edited => { root.edited(self.text); }
+        accepted => {
+            root.accepted(self.text);
+            self.text = root.value;
+        }
+        changed has-focus => {
+            if (!self.has-focus) {
+                root.accepted(self.text);
+                self.text = root.value;
+            }
+        }
+    }
+}
+
+// A slider with its name at the start and its value at the end.
+component LabelledSlider inherits VerticalLayout {
+    in property <string> label;
+    in property <float> value;
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
+    callback changed(float);
+    callback released();
+
+    spacing: 4px;
+
+    HorizontalLayout {
+        LineText {
+            layout-order: Theme.rtl ? 1 : 0;
+            horizontal-stretch: 1;
+            text: root.label;
+            font-size: 12px;
+            color: Theme.text;
+            horizontal-alignment: Theme.rtl ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+        }
+
+        Text {
+            layout-order: Theme.rtl ? 0 : 1;
+            text: @tr("{}%", Math.round(root.value));
+            font-size: 12px;
+            color: Theme.muted;
+        }
+    }
+
+    Slider {
+        minimum: root.minimum;
+        maximum: root.maximum;
+        value: root.value;
+        label: root.label;
+        changed(v) => { root.changed(v); }
+        released => { root.released(); }
+    }
+}
+
+// The popover. Its parent places it; the arrow points at the Colour
+// button.
+export component ColourPopover inherits Card {
+    // The wheel picture (hues, full brightness) drawn by Rust, and the
+    // picked colour's place on it as a share of the radius, -1 to 1.
+    in property <image> wheel-image;
+    in property <float> knob-x;
+    in property <float> knob-y;
+    // The colour as it is being picked, its hex code, and the two sliders'
+    // values in percent.
+    in property <color> pick-color;
+    in property <string> hex-text;
+    in property <float> bright-pct;
+    in property <float> opacity-pct: 100;
+    // The next click on the picture takes its colour.
+    in property <bool> eyedropper;
+    // A press or drag on the wheel, as the offset from its centre over its
+    // radius; and the release.
+    callback wheel-picked(float, float);
+    callback wheel-released();
+    callback bright-changed(float);
+    callback bright-released();
+    callback opacity-changed(float);
+    callback opacity-released();
+    callback hex-edited(string);
+    callback hex-accepted(string);
+    callback eyedropper-clicked();
+
+    // The wheel's width and height; Rust draws its picture at this size.
+    property <length> wheel-size: 200px;
+
+    height: col.preferred-height;
+
+    col := VerticalLayout {
+        padding: 14px;
+        spacing: 12px;
+
+        PopoverHead {
+            icon: @image-url("icons/color-picker.svg");
+            title: @tr("Colour wheel");
+            subtitle: @tr("Pick a colour on the wheel");
+        }
+
+        HorizontalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: root.wheel-size;
+                height: root.wheel-size;
+
+                Image {
+                    width: 100%;
+                    height: 100%;
+                    source: root.wheel-image;
+                    image-fit: fill;
+                    image-rendering: smooth;
+                }
+
+                // Darkens the wheel as brightness falls.
+                Rectangle {
+                    border-radius: self.width / 2;
+                    background: black;
+                    opacity: 1 - clamp(root.bright-pct / 100, 0, 1);
+                }
+
+                Rectangle {
+                    x: parent.width / 2 + root.knob-x * parent.width / 2 - self.width / 2;
+                    y: parent.height / 2 + root.knob-y * parent.height / 2 - self.height / 2;
+                    width: 16px;
+                    height: 16px;
+                    border-radius: 8px;
+                    border-width: 2px;
+                    border-color: white;
+                    background: root.pick-color;
+                    drop-shadow-blur: 3px;
+                    drop-shadow-color: #00000080;
+                }
+
+                TouchArea {
+                    mouse-cursor: MouseCursor.crosshair;
+                    accessible-role: none;
+                    pointer-event(event) => {
+                        if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                            root.wheel-picked(
+                                (self.mouse-x - self.width / 2) / (self.width / 2),
+                                (self.mouse-y - self.height / 2) / (self.height / 2));
+                        }
+                        if ((event.button == PointerEventButton.left && event.kind == PointerEventKind.up)
+                            || event.kind == PointerEventKind.cancel) {
+                            root.wheel-released();
+                        }
+                    }
+                    // `pressed` follows the left button only.
+                    moved => {
+                        if (self.pressed) {
+                            root.wheel-picked(
+                                (self.mouse-x - self.width / 2) / (self.width / 2),
+                                (self.mouse-y - self.height / 2) / (self.height / 2));
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+
+            // The colour as it is now.
+            VerticalLayout {
+                layout-order: Theme.rtl ? 2 : 0;
+                alignment: center;
+
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 14px;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    background: root.pick-color;
+                }
+            }
+
+            HexField {
+                // Between the swatch and the eyedropper either way round.
+                layout-order: Theme.rtl ? 1 : 1;
+                horizontal-stretch: 1;
+                value: root.hex-text;
+                label: @tr("Hex");
+                edited(t) => { root.hex-edited(t); }
+                accepted(t) => { root.hex-accepted(t); }
+            }
+
+            VerticalLayout {
+                layout-order: Theme.rtl ? 0 : 2;
+                alignment: center;
+
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 7px;
+                    background: root.eyedropper ? Theme.accent-soft : eyedrop-touch.pressed ? Theme.hover : eyedrop-touch.has-hover ? Theme.surface : transparent;
+                    accessible-role: button;
+                    accessible-label: @tr("Pick a colour from the picture");
+                    accessible-checkable: true;
+                    accessible-checked: root.eyedropper;
+                    accessible-action-default => { root.eyedropper-clicked(); }
+
+                    Image {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        width: 16px;
+                        height: 16px;
+                        source: @image-url("icons/color-picker.svg");
+                        colorize: root.eyedropper ? Theme.accent : Theme.text;
+                    }
+
+                    eyedrop-touch := TouchArea {
+                        clicked => { root.eyedropper-clicked(); }
+                    }
+                }
+            }
+        }
+
+        LabelledSlider {
+            label: @tr("Brightness");
+            value: root.bright-pct;
+            changed(v) => { root.bright-changed(v); }
+            released => { root.bright-released(); }
+        }
+
+        LabelledSlider {
+            label: @tr("Opacity");
+            // The smallest opacity a shape can have is 10%.
+            minimum: 10;
+            value: root.opacity-pct;
+            changed(v) => { root.opacity-changed(v); }
+            released => { root.opacity-released(); }
+        }
+    }
+}

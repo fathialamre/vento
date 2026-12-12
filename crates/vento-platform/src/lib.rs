@@ -1031,6 +1031,68 @@ pub fn write_image(src: &Path, dst: &Path, format: ImageFormat) -> Result<(), Co
     }
 }
 
+/// Why [`decode_image`] could not open a picture.
+#[derive(thiserror::Error, Debug, Clone, PartialEq, Eq)]
+pub enum DecodeError {
+    /// The file cannot be decoded as a picture.
+    #[error("not an image")]
+    NotAnImage,
+    /// The picture has more pixels than allowed: `pixels`, as its header
+    /// gives them.
+    #[error("the picture is too large ({pixels} pixels)")]
+    TooLarge { pixels: u64 },
+    /// The picture's format is not read on this system (HEIC on Windows).
+    #[error("this picture format is not supported on this system")]
+    Unsupported,
+    /// A filesystem call failed, with the system's message.
+    #[error("{0}")]
+    Io(String),
+}
+
+impl DecodeError {
+    /// The decode error for a failure of the Convert action's readers,
+    /// which [`decode_image`] shares.
+    #[cfg_attr(
+        not(any(target_os = "macos", target_os = "linux", windows)),
+        allow(dead_code)
+    )]
+    pub(crate) fn from_convert(e: ConvertError) -> DecodeError {
+        match e {
+            ConvertError::Io(e) => DecodeError::Io(e.to_string()),
+            ConvertError::Unsupported(_) => DecodeError::Unsupported,
+            // A header that reads but pixels that don't.
+            ConvertError::NotAnImage | ConvertError::Encode(_) | ConvertError::Cancelled => {
+                DecodeError::NotAnImage
+            }
+        }
+    }
+}
+
+/// The picture file at `path` at full size: its first frame, upright (the
+/// Exif or HEIF orientation applied to the pixels), in sRGB, not
+/// premultiplied. Its size is read from the header first; one of more than
+/// `max_pixels` pixels is refused as [`DecodeError::TooLarge`] before any
+/// pixel is decoded. A free function so a worker thread can call it. Always
+/// `Err(Unsupported)` where unsupported.
+pub fn decode_image(path: &Path, max_pixels: u64) -> Result<RgbaImage, DecodeError> {
+    #[cfg(target_os = "macos")]
+    {
+        macos::decode_image(path, max_pixels)
+    }
+    #[cfg(target_os = "linux")]
+    {
+        linux::image_io::decode_image(path, max_pixels)
+    }
+    #[cfg(windows)]
+    {
+        windows::image_io::decode_image(path, max_pixels)
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
+    {
+        stub::decode_image(path, max_pixels)
+    }
+}
+
 /// Asks the user for PDF files with the system's open panel, starting in
 /// `start`; several can be chosen. `done` gets them, empty when cancelled,
 /// and when the open panel is unsupported. Main thread only. When `done`

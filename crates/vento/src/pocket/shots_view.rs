@@ -41,8 +41,10 @@ use super::clip_view::{no_picture, set_rows_in_place, tabs};
 use super::out::{Press, drop_point, placeholder_icon, preview_png};
 use super::shots::Access;
 use super::{
-    ICON_PX, MAIN_POCKET, PocketController, UNDO_WINDOW, Undo, View, display_name, to_image,
+    ICON_PX, MAIN_POCKET, MarkupHook, PocketController, UNDO_WINDOW, Undo, View, display_name,
+    to_image,
 };
+use vento_core::geometry::Point;
 use vento_core::pocket_zone::Presence;
 
 /// A tile's thumbnail: its shorter side in pixels (the tile is about
@@ -65,6 +67,25 @@ const FILTERS: [ShotFilter; 4] = [
     ShotFilter::Day(Day::Yesterday),
     ShotFilter::Day(Day::Earlier),
 ];
+
+/// The file of the screenshot at tile `index` of `shown`; none for an index
+/// outside the list.
+fn shot_path(shown: &[Shot], index: i32) -> Option<PathBuf> {
+    let i = usize::try_from(index).ok()?;
+    shown.get(i).map(|s| s.path.clone())
+}
+
+/// Hands the screenshot at tile `index` of `shown` to the Markup `hook`, to
+/// open at `at`. False when no tile is there or no hook is set.
+fn send_to_markup(shown: &[Shot], index: i32, hook: Option<&MarkupHook>, at: Point) -> bool {
+    match (hook, shot_path(shown, index)) {
+        (Some(hook), Some(path)) => {
+            hook(path, at);
+            true
+        }
+        _ => false,
+    }
+}
 
 /// The filter of the window's chip `i`.
 fn filter_at(i: i32) -> Option<ShotFilter> {
@@ -573,8 +594,7 @@ impl ShotsView {
 
     /// The file of the screenshot shown at tile `index`.
     pub(super) fn path_at(&self, index: i32) -> Option<PathBuf> {
-        let i = usize::try_from(index).ok()?;
-        self.shown.borrow().get(i).map(|s| s.path.clone())
+        shot_path(&self.shown.borrow(), index)
     }
 
     /// Closes the peek; false if none was open.
@@ -667,6 +687,12 @@ impl PocketController {
             }
         });
         let c = with.clone();
+        w.on_shot_markup(move |i| {
+            if let Some(c) = c() {
+                c.shot_markup(i);
+            }
+        });
+        let c = with.clone();
         w.on_shot_reveal(move |i| {
             if let Some(c) = c()
                 && let Some(path) = c.shots_view.path_at(i)
@@ -746,6 +772,14 @@ impl PocketController {
                 && let Some(path) = c.card.path()
             {
                 c.finish_card(move |c| c.shot_to_pocket(path));
+            }
+        });
+        let c = with.clone();
+        w.on_card_markup(move || {
+            if let Some(c) = c()
+                && let Some(path) = c.card.path()
+            {
+                c.finish_card(move |c| c.open_in_markup(path));
             }
         });
         w.on_card_trash(move || {
@@ -948,6 +982,27 @@ impl PocketController {
     /// Pocket: adds the file as a drop on the Pocket does.
     pub(super) fn shot_to_pocket(&self, path: PathBuf) {
         self.add_dropped(Dropped::Files(vec![path]));
+    }
+
+    /// Markup: opens the screenshot at tile `index` in a Markup window.
+    fn shot_markup(&self, index: i32) {
+        let hook = self.markup.borrow();
+        if !send_to_markup(
+            &self.shots_view.shown.borrow(),
+            index,
+            hook.as_ref(),
+            self.toast_at(),
+        ) {
+            debug!("no screenshot to open in Markup at tile {index}");
+        }
+    }
+
+    /// Opens the screenshot at `path` in a Markup window, near where the
+    /// island's toasts appear.
+    pub(super) fn open_in_markup(&self, path: PathBuf) {
+        if let Some(hook) = self.markup.borrow().as_ref() {
+            hook(path, self.toast_at());
+        }
     }
 
     /// Show in Finder.
@@ -1294,6 +1349,24 @@ mod tests {
         assert_eq!(types, [TYPE_FILE_URL]);
         assert!(is_png(Path::new("/tmp/a.PNG")));
         assert!(!is_png(Path::new("/tmp/a.jpg")));
+    }
+
+    #[test]
+    fn markup_hook_gets_shot_path() {
+        let shown = [shot("/tmp/a.png"), shot("/tmp/b.png")];
+        let at = Point { x: 10.0, y: 20.0 };
+        let got: Rc<RefCell<Vec<(PathBuf, Point)>>> = Rc::default();
+        let sink = got.clone();
+        let hook: MarkupHook = Box::new(move |p, at| sink.borrow_mut().push((p, at)));
+
+        assert!(send_to_markup(&shown, 1, Some(&hook), at));
+        assert_eq!(*got.borrow(), [(PathBuf::from("/tmp/b.png"), at)]);
+
+        // No such tile, a negative index and no hook open nothing.
+        assert!(!send_to_markup(&shown, 2, Some(&hook), at));
+        assert!(!send_to_markup(&shown, -1, Some(&hook), at));
+        assert!(!send_to_markup(&shown, 0, None, at));
+        assert_eq!(got.borrow().len(), 1);
     }
 
     #[test]

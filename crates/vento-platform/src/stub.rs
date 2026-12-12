@@ -13,8 +13,8 @@ use vento_core::screen_text::{Selection, TextBox};
 use vento_core::trigger::{InputSample, Modifiers};
 
 use crate::{
-    AppInfo, DropCatcher, IslandHome, MenuEntry, Platform, PlatformError, RgbaImage, ScreenText,
-    TerminalApp,
+    AppInfo, DecodeError, DropCatcher, IslandHome, MenuEntry, Platform, PlatformError, RgbaImage,
+    ScreenText, TerminalApp,
 };
 
 /// No quarantine attribute exists here.
@@ -101,6 +101,15 @@ pub(crate) fn write_image(
     _format: ImageFormat,
 ) -> Result<(), ConvertError> {
     Err(ConvertError::Unsupported(NO_IMAGE_CONVERSION.into()))
+}
+
+/// No image codec here.
+#[cfg_attr(
+    any(target_os = "macos", target_os = "linux", windows),
+    allow(dead_code)
+)]
+pub(crate) fn decode_image(_path: &Path, _max_pixels: u64) -> Result<RgbaImage, DecodeError> {
+    Err(DecodeError::Unsupported)
 }
 
 /// Nothing to capture here.

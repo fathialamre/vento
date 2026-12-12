@@ -186,6 +186,55 @@ pub fn new_shots(before: &HashSet<PathBuf>, after: &[Shot], now_unix: u64) -> Ve
         .collect()
 }
 
+/// How long vento remembers a file it wrote itself (see [`OwnWrites`]).
+pub const OWN_WRITE_TTL: Duration = Duration::from_secs(600);
+
+/// The files vento itself wrote lately, so one that lands in the
+/// screenshot folder (a marked-up picture saved next to its original) does
+/// not raise the new-screenshot card. Paths compare as given: callers pass
+/// the path they wrote, as the folder watcher reports it.
+#[derive(Debug, Default)]
+pub struct OwnWrites {
+    /// When each file was written.
+    written: HashMap<PathBuf, Instant>,
+}
+
+impl OwnWrites {
+    /// An empty record.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Records that vento wrote `path` at `now`, and forgets what has
+    /// expired.
+    pub fn mark(&mut self, path: PathBuf, now: Instant) {
+        self.prune(now);
+        self.written.insert(path, now);
+    }
+
+    /// Whether vento wrote `path` less than [`OWN_WRITE_TTL`] before `now`.
+    pub fn contains(&self, path: &Path, now: Instant) -> bool {
+        self.written
+            .get(path)
+            .is_some_and(|at| now.saturating_duration_since(*at) < OWN_WRITE_TTL)
+    }
+
+    /// Forgets the files written [`OWN_WRITE_TTL`] or more before `now`.
+    pub fn prune(&mut self, now: Instant) {
+        self.written
+            .retain(|_, at| now.saturating_duration_since(*at) < OWN_WRITE_TTL);
+    }
+}
+
+/// `paths` without the files vento wrote itself (see [`OwnWrites`]), in
+/// the same order.
+pub fn without_own(paths: Vec<PathBuf>, own: &OwnWrites, now: Instant) -> Vec<PathBuf> {
+    paths
+        .into_iter()
+        .filter(|p| !own.contains(p, now))
+        .collect()
+}
+
 /// The calendar day a shot belongs to, counted from now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Day {
@@ -517,6 +566,43 @@ mod tests {
             [PathBuf::from("/shots/c.png"), PathBuf::from("/shots/b.png")]
         );
         assert!(new_shots(&HashSet::new(), &[], 40).is_empty());
+    }
+
+    #[test]
+    fn own_writes_are_not_new_shots() {
+        let now = Instant::now();
+        let mut own = OwnWrites::new();
+        own.mark(PathBuf::from("/shots/mine (edited).png"), now);
+        let after = [
+            shot("mine (edited).png", 30),
+            shot("theirs.png", 20),
+            shot("old.png", 10),
+        ];
+        let before: HashSet<PathBuf> = [PathBuf::from("/shots/old.png")].into();
+        let fresh = new_shots(&before, &after, 40);
+        assert_eq!(fresh.len(), 2);
+        assert_eq!(
+            without_own(fresh, &own, now),
+            [PathBuf::from("/shots/theirs.png")]
+        );
+        assert!(own.contains(Path::new("/shots/mine (edited).png"), now));
+        assert!(!own.contains(Path::new("/shots/theirs.png"), now));
+    }
+
+    #[test]
+    fn own_writes_expire() {
+        let t = Instant::now();
+        let mut own = OwnWrites::new();
+        let path = PathBuf::from("/shots/mine.png");
+        own.mark(path.clone(), t);
+        assert!(own.contains(&path, t + Duration::from_secs(9 * 60)));
+        assert!(!own.contains(&path, t + Duration::from_secs(11 * 60)));
+        // Marking something else later forgets the expired entry.
+        own.mark(
+            PathBuf::from("/shots/next.png"),
+            t + Duration::from_secs(11 * 60),
+        );
+        assert_eq!(own.written.len(), 1);
     }
 
     #[test]

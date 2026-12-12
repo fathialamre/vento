@@ -143,8 +143,14 @@ fn decode_small(
 }
 
 /// Draws `image` into `rect` of a `width`×`height` sRGB bitmap and returns
-/// its straight-alpha RGBA8 pixels, rows top to bottom.
-fn draw(image: &CGImage, width: usize, height: usize, rect: CGRect) -> Option<RgbaImage> {
+/// its straight-alpha RGBA8 pixels, rows top to bottom. Also how a picture
+/// is decoded at full size (`image_io::decode_image`).
+pub(super) fn draw(
+    image: &CGImage,
+    width: usize,
+    height: usize,
+    rect: CGRect,
+) -> Option<RgbaImage> {
     if width == 0 || height == 0 {
         return None;
     }

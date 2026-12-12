@@ -51,11 +51,13 @@ trigger = "ctrl"
 shake_to_open = true
 
 # Actions shown on the wheel, in order: "pocket", "copy", "move", "copy_path",
-# "terminal", "copy_to", "archive", "info", "convert", "pdf", "share" and
-# "rename". A file that already lists `actions` must add "pocket", "copy_to",
-# "archive", "info", "convert", "pdf", "share" or "rename" to show it. "pdf"
-# works on macOS, Windows and Linux; "share" is macOS only, and is ignored
-# elsewhere.
+# "terminal", "copy_to", "archive", "info", "convert", "pdf", "share",
+# "rename" and "markup". A file that already lists `actions` must add "pocket",
+# "copy_to", "archive", "info", "convert", "pdf", "share", "rename" or
+# "markup" to show it. "pdf" works on macOS, Windows and Linux; "share" is
+# macOS only, and is ignored elsewhere. The wheel holds 12 actions: when more
+# are listed, the first 12 are kept, and the Settings window will not switch a
+# thirteenth on (it says so; turn one off first).
 actions = ["pocket", "copy", "move", "copy_path", "terminal"]
 
 # Actions turned off in the Settings window
@@ -245,6 +247,39 @@ pdf_image_format = "png"
 # PDF window, Images: the quality last picked, in dots per inch: 300
 # (Print) or 150 (Screen); any other value means 300
 pdf_image_dpi = 300
+
+# Markup window: the choices it opens with, written as you change them. These
+# keys are read leniently: a value that is not one of the listed ones, or has
+# the wrong type, means the default shown here, and a number is kept inside
+# its range (the rest of the file is not affected).
+#   markup_tool       "select", "crop", "brush", "arrow", "box", "circle",
+#                     "line", "step", "text" or "blur"
+#   markup_brush      "pen", "marker", "highlighter", "pencil" or "neon"
+#   markup_color      the drawing colour, "#rrggbb"
+#   markup_opacity    in percent, 10 to 100
+#   markup_width      the line width: 0 (thin), 1 (medium) or 2 (thick)
+#   markup_recent     the recently used colours, newest first, "#rrggbb"; the
+#                     first 4 valid ones count, and none valid means the four
+#                     below
+# Background panel (whether the background is on, and the random seed, are not
+# remembered):
+#   markup_bg_preset  "random", "sunset", "sky", "ocean", "peach", "pastel",
+#                     "graphite" or "vento"
+#   markup_bg_padding the margin round the picture, 16 to 120
+#   markup_bg_corners the picture's corner radius, 0 to 32
+#   markup_bg_shadow  "none", "soft" or "deep"
+#   markup_bg_aspect  "auto", "16:9", "1:1" or "4:3"
+markup_tool = "arrow"
+markup_brush = "pen"
+markup_color = "#ff6a1a"
+markup_opacity = 100
+markup_width = 1
+markup_recent = ["#ff6a1a", "#e5484d", "#f5c400", "#0a84ff"]
+markup_bg_preset = "random"
+markup_bg_padding = 56
+markup_bg_corners = 12
+markup_bg_shadow = "soft"
+markup_bg_aspect = "auto"
 
 # Settings window pages whose How to card you closed: any of "general",
 # "wheel", "move", "pocket", "clipboard", "copy_from_screen", "keep_awake".

@@ -498,6 +498,28 @@ mod tests {
     }
 
     #[test]
+    fn unreleased_entries_have_known_feature_keys_and_match() {
+        // The parser skips `[Unreleased]`, so read it as if it were released.
+        let read = |text: &str| parse(&text.replace("## [Unreleased]", "## [99.0.0]"));
+        let en = read(include_str!("../../../../CHANGELOG.md"));
+        let ar = read(include_str!("../../../../CHANGELOG.ar.md"));
+        let keys = |notes: &[VersionNotes]| -> Vec<Option<&'static str>> {
+            notes[0]
+                .changes
+                .iter()
+                .map(|c| c.feature.map(|f| f.key))
+                .collect()
+        };
+        if en[0].version == Version::parse("99.0.0").unwrap() {
+            assert!(
+                keys(&en).iter().all(Option::is_some),
+                "unknown key in Unreleased"
+            );
+            assert_eq!(keys(&en), keys(&ar), "same keys in the same order");
+        }
+    }
+
+    #[test]
     fn every_bundled_entry_has_a_known_feature_key() {
         for lang in ["en", "ar"] {
             for n in bundled_notes(lang) {

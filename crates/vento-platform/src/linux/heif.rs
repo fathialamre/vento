@@ -86,6 +86,18 @@ pub(super) fn opens(path: &Path) -> Result<(), ConvertError> {
     Ok(())
 }
 
+/// The upright size of the HEIF file at `path`'s primary image, from its
+/// header boxes: no pixel is decoded.
+pub(super) fn size(path: &Path) -> Result<(u32, u32), ConvertError> {
+    lib();
+    let bytes = std::fs::read(path)?;
+    let context = HeifContext::read_from_bytes(&bytes).map_err(|_| ConvertError::NotAnImage)?;
+    let handle = context
+        .primary_image_handle()
+        .map_err(|_| ConvertError::NotAnImage)?;
+    Ok((handle.width(), handle.height()))
+}
+
 /// A HEIF file's primary image, upright, and what came with it.
 pub(super) struct Decoded {
     pub image: DynamicImage,

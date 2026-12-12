@@ -57,6 +57,7 @@ use vento_core::i18n::{fill, tr, with_language};
 use vento_core::news::{Stage, Tone};
 use vento_core::pocket::{ItemSource, Pocket, PocketItem, pocket_dir, pocket_path};
 use vento_core::pocket_zone::{IslandState, Presence};
+use vento_core::screenshots::OwnWrites;
 use vento_core::settings::{
     IslandMode, IslandPlace, IslandScreens, IslandShape, IslandSpot, PocketView, Settings,
     ShimmerEvery, ShimmerStyle,
@@ -75,7 +76,9 @@ use crate::ui::{ActivityRow, Icons, PocketIsland};
 
 #[cfg(target_os = "linux")]
 use crate::drag;
-use add::{AddPlan, Entry, Failure, Print, SavedPrints, plan_new, saved_content, store};
+use add::{
+    AddPlan, Entry, Failure, Print, SavedPrints, all_stored, plan_new, saved_content, store,
+};
 use clip::ClipController;
 use clip_view::{ClipView, set_rows_in_place, view_index};
 pub(crate) use follow::has_real_notch;
@@ -112,6 +115,9 @@ const SHRINK_DELAY: Duration = Duration::from_millis(460);
 /// How long the island in the corner by the clock stays open after a drop
 /// on its drop box, to show what came in.
 const DROP_CONFIRM: Duration = Duration::from_millis(1500);
+/// How long the island stays open to confirm an add from the wheel or from
+/// Markup.
+pub const POCKET_CONFIRM: Duration = Duration::from_millis(1500);
 /// How long the island offers Undo after a clear or an x.
 const UNDO_LIFETIME: Duration = Duration::from_secs(5);
 /// How often the Undo ring is redrawn while it counts down in sight.
@@ -626,6 +632,10 @@ type LastSerial = Box<dyn Fn() -> Option<u64>>;
 /// Learns whether the island is the virtual one.
 type OnVirtual = Box<dyn Fn(bool)>;
 
+/// Opens a picture in a Markup window, near a point (global logical
+/// points).
+type MarkupHook = Box<dyn Fn(PathBuf, Point)>;
+
 /// Saves where the island was dragged: the key of its screen and its spot
 /// there.
 type OnPlaceDropped = Box<dyn Fn(Option<String>, IslandSpot)>;
@@ -700,6 +710,9 @@ pub struct PocketController {
     selected: RefCell<Vec<u64>>,
     /// Presses on the tiles, the rows, "Drag N" and "Drag all".
     latch: PressLatch,
+    /// The files vento wrote itself, shared with the screenshots so they
+    /// raise no card.
+    own_writes: Rc<RefCell<OwnWrites>>,
     /// Items taken out whose files wait to go to the Trash.
     pending: PendingTrash,
     /// The Undo on offer, and when the offer ends.
@@ -722,6 +735,8 @@ pub struct PocketController {
     /// Tells the Settings window the access to the screenshot folder may
     /// have changed.
     on_shots_changed: RefCell<Option<Box<dyn Fn()>>>,
+    /// Opens a screenshot in Markup (set once Markup exists).
+    markup: RefCell<Option<MarkupHook>>,
     /// The view shown expanded (or last shown).
     view: Cell<View>,
     /// The Clipboard view's rows.
@@ -903,6 +918,7 @@ impl PocketController {
             (home, drawn, s.island_spot(key.as_deref()))
         };
         let (clip_platform, clip_settings) = (platform.clone(), settings.clone());
+        let own_writes = Rc::new(RefCell::new(OwnWrites::new()));
         let controller = Rc::new_cyclic(|this| Self {
             platform: platform.clone(),
             settings,
@@ -940,8 +956,10 @@ impl PocketController {
             last_cursor: Cell::new(None),
             pointer_in: Cell::new(false),
             clip: Self::clip_history(clip_platform, &clip_settings, this.clone()),
-            shots: Self::screenshots(&clip_settings, this.clone()),
+            shots: Self::screenshots(&clip_settings, own_writes.clone(), this.clone()),
+            own_writes,
             on_shots_changed: RefCell::new(None),
+            markup: RefCell::new(None),
             view: Cell::new(View::Pocket),
             clip_view,
             shots_view,
@@ -1025,10 +1043,15 @@ impl PocketController {
 
     /// The screenshots, refreshing the island through `this` when a listing
     /// changes them, and showing the card for a new one.
-    fn screenshots(settings: &RefCell<Settings>, this: Weak<Self>) -> Rc<ShotsController> {
+    fn screenshots(
+        settings: &RefCell<Settings>,
+        own: Rc<RefCell<OwnWrites>>,
+        this: Weak<Self>,
+    ) -> Rc<ShotsController> {
         let on_new = this.clone();
         ShotsController::new(
             settings,
+            own,
             Box::new(move || {
                 if let Some(c) = this.upgrade() {
                     c.refresh();
@@ -1693,6 +1716,12 @@ impl PocketController {
     /// `Executor::last_serial`).
     pub fn set_last_serial(&self, f: LastSerial) {
         *self.last_serial.borrow_mut() = Some(f);
+    }
+
+    /// Sets how a screenshot's Markup button opens the picture in a Markup
+    /// window.
+    pub fn set_markup(&self, f: MarkupHook) {
+        *self.markup.borrow_mut() = Some(f);
     }
 
     /// Sets what the paused pill's Resume runs.
@@ -2921,12 +2950,35 @@ impl PocketController {
         self.pin_until.set(Some(Instant::now() + pin_open_for));
     }
 
+    /// Adds a PNG picture from `bytes`, as dropping it on the island would,
+    /// and keeps the island open for `pin_open_for` to show it. A picture
+    /// the Pocket already saved is skipped silently. Returns whether the
+    /// picture is in the Pocket afterwards (stored now, or already held);
+    /// `false` when it could not be stored, which the Pocket's own toast
+    /// says.
+    pub fn add_png(&self, bytes: Vec<u8>, pin_open_for: Duration) -> bool {
+        let added = self.add_dropped(Dropped::Image { bytes, ext: "png" });
+        if added {
+            self.pin_until.set(Some(Instant::now() + pin_open_for));
+        }
+        added
+    }
+
+    /// The files vento wrote itself lately. Mark a file written into the
+    /// screenshot folder here, so it is listed but raises no new-screenshot
+    /// card: on the main thread, as soon as the write has returned, by the
+    /// path as written and by its canonical form when that differs.
+    pub fn own_writes(&self) -> Rc<RefCell<OwnWrites>> {
+        self.own_writes.clone()
+    }
+
     /// Adds what was dropped on the island. Files already in the Pocket, and
     /// text, links or images it already saved, are skipped silently;
     /// anything that fails is reported in a toast. Kept copies are made on a
     /// worker thread and added when done; each drop runs its own job, so
-    /// drops keep working meanwhile.
-    fn add_dropped(&self, d: Dropped) {
+    /// drops keep working meanwhile. Returns `false` when what was stored
+    /// here and now failed (copies, made later, count as added).
+    fn add_dropped(&self, d: Dropped) -> bool {
         let keep_copies = self.settings.borrow().pocket_keep_copies;
         let (plan, print, held) = {
             let pocket = self.pocket.borrow();
@@ -2944,11 +2996,18 @@ impl PocketController {
             (plan, print, held)
         };
         match plan {
-            _ if held => debug!("pocket already holds this content"),
-            AddPlan::Copies(paths) if paths.is_empty() => {}
-            AddPlan::Copies(paths) => self.spawn_copies(paths),
+            _ if held => {
+                debug!("pocket already holds this content");
+                true
+            }
+            AddPlan::Copies(paths) if paths.is_empty() => true,
+            AddPlan::Copies(paths) => {
+                self.spawn_copies(paths);
+                true
+            }
             plan => {
                 let (entries, errors) = store(plan, &pocket_dir());
+                let stored = all_stored(&entries, &errors);
                 if let Some(print) = print {
                     let mut prints = self.saved_prints.borrow_mut();
                     for (path, _, _) in &entries {
@@ -2956,6 +3015,7 @@ impl PocketController {
                     }
                 }
                 self.finish_add(entries, &errors);
+                stored
             }
         }
     }

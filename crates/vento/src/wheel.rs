@@ -19,7 +19,7 @@ use slint::{
 };
 use vento_core::actions::ActionId;
 use vento_core::archive::looks_like_archives;
-use vento_core::convert::{ImageFormat, ring_formats};
+use vento_core::convert::{ImageFormat, looks_like_image, ring_formats};
 use vento_core::destinations::{
     CellLabel, Destination, LABEL_CHARS, PETAL_LABEL_CHARS, RecentDestinations, cell_labels,
     display_path, fit_path, folder_exists, ring_destinations,
@@ -100,10 +100,9 @@ struct State {
     /// Whether the files being dragged all look like archives, so the
     /// Archive cell reads "Extract" rather than "Compress".
     extracting: bool,
-    /// Whether none of the files being dragged looks like a PDF, so the PDF
-    /// cell is drawn dimmed (a drop on it still goes to the PDF window,
-    /// which says there is nothing to open).
-    pdf_dimmed: bool,
+    /// Which cells are drawn dimmed for the files being dragged (a drop on
+    /// one still goes to its window, which says there is nothing to open).
+    dimmed: Dimmed,
     /// The share services this machine has, as the platform reported them
     /// when the wheel was made or its settings last changed; empty unless
     /// Share is on the wheel.
@@ -214,6 +213,7 @@ pub fn action_icon(icons: &Icons<'_>, action: ActionId) -> Image {
         ActionId::Pdf => icons.get_pdf(),
         ActionId::Share => icons.get_share(),
         ActionId::Rename => icons.get_rename(),
+        ActionId::Markup => icons.get_markup(),
     }
 }
 
@@ -237,15 +237,35 @@ fn centre_text_for(action: ActionId, extracting: bool, share_targets: &[ShareTar
     }
 }
 
-/// Whether the PDF cell is dimmed for `paths`: none of them is named like a
-/// PDF. A name check only, so it fits the wheel's opening budget.
-fn pdf_cell_dimmed(paths: &[PathBuf]) -> bool {
-    !paths.iter().any(|path| looks_like_pdf(path))
+/// The cells drawn dimmed for the files being dragged: PDF when none of
+/// them is named like a PDF, Markup when none is named like a picture. Name
+/// checks only, so they fit the wheel's opening budget; computed once per
+/// drag.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Dimmed {
+    /// None of the files looks like a PDF.
+    pdf: bool,
+    /// None of the files looks like a picture.
+    markup: bool,
 }
 
-/// Whether the cell of `action` is drawn dimmed, given `pdf_dimmed`.
-fn cell_dimmed(action: ActionId, pdf_dimmed: bool) -> bool {
-    pdf_dimmed && action == ActionId::Pdf
+impl Dimmed {
+    /// What `paths` dim.
+    fn of(paths: &[PathBuf]) -> Dimmed {
+        Dimmed {
+            pdf: !paths.iter().any(|path| looks_like_pdf(path)),
+            markup: !paths.iter().any(|path| looks_like_image(path)),
+        }
+    }
+
+    /// Whether the cell of `action` is drawn dimmed.
+    fn cell(self, action: ActionId) -> bool {
+        match action {
+            ActionId::Pdf => self.pdf,
+            ActionId::Markup => self.markup,
+            _ => false,
+        }
+    }
 }
 
 /// The icon `action` shows on the wheel, matching [`action_text`].
@@ -535,7 +555,7 @@ impl WheelController {
                 ring: None,
                 ring_hot: None,
                 extracting: false,
-                pdf_dimmed: false,
+                dimmed: Dimmed::default(),
                 share_targets,
             }),
             paused: Cell::new(false),
@@ -671,25 +691,24 @@ impl WheelController {
                 y: cell.center.y,
                 r: cell.radius,
                 covered: false,
-                dimmed: cell_dimmed(*action, state.pdf_dimmed),
+                dimmed: state.dimmed.cell(*action),
                 label: action_text(*action, state.extracting).into(),
                 icon: wheel_icon(&icons, *action, state.extracting),
             })
             .collect()
     }
 
-    /// Labels the Archive cell and dims the PDF cell after the files being
-    /// dragged, reading their paths from the drag pasteboard once (names
-    /// only, no file I/O). The cells are rebuilt only when either changed.
+    /// Labels the Archive cell and dims the PDF and Markup cells after the
+    /// files being dragged, reading their paths from the drag pasteboard once
+    /// (names only, no file I/O). The cells are rebuilt only when something
+    /// changed.
     fn label_cells(&self) {
         let changed = {
             let mut state = self.state.borrow_mut();
             let actions = &state.settings.actions;
-            let (archive, pdf) = (
-                actions.contains(&ActionId::Archive),
-                actions.contains(&ActionId::Pdf),
-            );
-            if !archive && !pdf {
+            let archive = actions.contains(&ActionId::Archive);
+            let dimmable = actions.contains(&ActionId::Pdf) || actions.contains(&ActionId::Markup);
+            if !archive && !dimmable {
                 return;
             }
             let paths = self.drag_paths_in(&state);
@@ -699,10 +718,10 @@ impl WheelController {
                 changed |= state.extracting != extracting;
                 state.extracting = extracting;
             }
-            if pdf {
-                let dimmed = pdf_cell_dimmed(&paths);
-                changed |= state.pdf_dimmed != dimmed;
-                state.pdf_dimmed = dimmed;
+            if dimmable {
+                let dimmed = Dimmed::of(&paths);
+                changed |= state.dimmed != dimmed;
+                state.dimmed = dimmed;
             }
             changed
         };
@@ -1584,13 +1603,29 @@ mod tests {
     fn cells_dim_pdf_without_pdfs() {
         let png = [PathBuf::from("/d/a.png")];
         let pdf = [PathBuf::from("/d/a.png"), PathBuf::from("/d/b.PDF")];
-        assert!(pdf_cell_dimmed(&png));
-        assert!(pdf_cell_dimmed(&[]));
-        assert!(!pdf_cell_dimmed(&pdf));
-        let actions = [ActionId::Copy, ActionId::Pdf];
-        let dim = |dimmed| actions.map(|a| cell_dimmed(a, dimmed));
-        assert_eq!(dim(true), [false, true], "only the PDF cell dims");
-        assert_eq!(dim(false), [false, false]);
+        assert!(Dimmed::of(&png).pdf);
+        assert!(Dimmed::of(&[]).pdf);
+        assert!(!Dimmed::of(&pdf).pdf);
+        let actions = [ActionId::Copy, ActionId::Pdf, ActionId::Markup];
+        let dim = |paths: &[PathBuf]| actions.map(|a| Dimmed::of(paths).cell(a));
+        assert_eq!(
+            dim(&[PathBuf::from("/d/a.txt")]),
+            [false, true, true],
+            "only the PDF and Markup cells dim"
+        );
+        assert_eq!(dim(&pdf), [false, false, false]);
+    }
+
+    #[test]
+    fn markup_cell_dims_without_pictures() {
+        let dimmed = |name: &str| Dimmed::of(&[PathBuf::from(name)]).cell(ActionId::Markup);
+        assert!(dimmed("a.txt"));
+        assert!(!dimmed("a.PNG"));
+        assert!(!dimmed("/d/photo.jpeg"));
+        assert!(Dimmed::of(&[]).cell(ActionId::Markup));
+        // One picture among other files is enough.
+        let mixed = [PathBuf::from("/d/a.txt"), PathBuf::from("/d/b.png")];
+        assert!(!Dimmed::of(&mixed).cell(ActionId::Markup));
     }
 
     #[test]

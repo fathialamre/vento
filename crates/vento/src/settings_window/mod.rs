@@ -31,7 +31,7 @@ use vento_core::awake::{
 use vento_core::destinations::{
     RecentDestinations, display_path, folder_exists, recent_path, ring_destinations,
 };
-use vento_core::geometry::{Layout, Rect, screen_for};
+use vento_core::geometry::{Layout, MAX_ACTIONS, Rect, screen_for};
 use vento_core::i18n::dates::{day_month, time_hm};
 use vento_core::i18n::errors::io_reason;
 use vento_core::i18n::{LANGUAGES, fill, lookup, tr, trc};
@@ -593,6 +593,13 @@ impl SettingsWindowController {
         self.window.get()
     }
 
+    /// Shows or hides the Wheel page's note that the wheel is full.
+    fn show_wheel_full(&self, full: bool) {
+        if let Some(window) = self.existing() {
+            window.set_wheel_full(full);
+        }
+    }
+
     fn connect(&self, window: &SettingsWindow) {
         let this = self.this.clone();
         window.window().on_close_requested(move || {
@@ -684,7 +691,12 @@ impl SettingsWindowController {
         let this = self.this.clone();
         window.on_action_toggled(move |i, on| {
             if let (Some(controller), Ok(i)) = (this.upgrade(), usize::try_from(i)) {
-                controller.apply(|s| show_action(s, i, on));
+                // Refused when the wheel is full: the page says so until the
+                // next change to the list. `apply` runs the change on a copy
+                // first, so the answer is the one for the settings on disk.
+                let refused = Cell::new(false);
+                controller.apply(|s| refused.set(!show_action(s, i, on)));
+                controller.show_wheel_full(refused.get());
             }
         });
         let this = self.this.clone();
@@ -693,6 +705,7 @@ impl SettingsWindowController {
                 (this.upgrade(), usize::try_from(from), usize::try_from(to))
             {
                 controller.apply(|s| move_action(s, from, to));
+                controller.show_wheel_full(false);
             }
         });
         let this = self.this.clone();
@@ -1858,13 +1871,22 @@ pub(crate) fn terminal_index(terminals: &[TerminalApp], id: Option<&str>) -> usi
 }
 
 /// Shows or hides the action in row `index` of the Wheel page. Hiding the
-/// last action shown is refused and changes nothing.
-fn show_action(settings: &mut Settings, index: usize, on: bool) {
+/// last action shown is refused and changes nothing. Returns `false` when
+/// turning an action on was refused because the wheel already holds
+/// [`MAX_ACTIONS`] (the page then says so); `true` otherwise, a refused hide
+/// included.
+fn show_action(settings: &mut Settings, index: usize, on: bool) -> bool {
     let mut rows = settings.action_rows();
-    if let Some(row) = rows.get_mut(index) {
-        row.1 = on;
-        settings.set_action_rows(&rows);
+    let Some(row) = rows.get_mut(index) else {
+        return true;
+    };
+    let was_on = std::mem::replace(&mut row.1, on);
+    let full = on && !was_on && settings.actions.len() >= MAX_ACTIONS;
+    if full {
+        return false;
     }
+    settings.set_action_rows(&rows);
+    true
 }
 
 /// Moves the Wheel page's row `from` to place `to` (clamped to the last).
@@ -2296,10 +2318,10 @@ mod tests {
             ..Settings::default()
         };
         let before = s.clone();
-        show_action(&mut s, 0, false);
+        assert!(show_action(&mut s, 0, false), "not the wheel being full");
         assert_eq!(s, before);
         // Out of range: nothing either.
-        show_action(&mut s, 99, true);
+        assert!(show_action(&mut s, 99, true));
         assert_eq!(s, before);
         // Showing another one keeps its row's place.
         let copy_to = s
@@ -2312,6 +2334,39 @@ mod tests {
         assert!(!s.hidden_actions.contains(&ActionId::CopyTo));
         show_action(&mut s, 0, false);
         assert_eq!(s.actions, [ActionId::CopyTo]);
+    }
+
+    #[test]
+    fn a_full_wheel_refuses_another_action() {
+        use vento_core::actions::ActionId;
+        // Twelve shown, Markup the thirteenth, last in the list.
+        let mut s = Settings::default();
+        let rows: Vec<_> = ActionId::ALL
+            .iter()
+            .map(|&a| (a, a != ActionId::Markup))
+            .collect();
+        assert!(s.set_action_rows(&rows));
+        let before = s.clone();
+        let markup = s
+            .action_rows()
+            .iter()
+            .position(|(a, _)| *a == ActionId::Markup)
+            .unwrap();
+        assert!(!show_action(&mut s, markup, true), "refused: full");
+        assert_eq!(s, before, "a refused switch-on changes nothing");
+        // Switching one off makes room, and the same switch then works.
+        assert!(show_action(&mut s, 0, false));
+        assert_eq!(s.actions.len(), MAX_ACTIONS - 1);
+        let markup = s
+            .action_rows()
+            .iter()
+            .position(|(a, _)| *a == ActionId::Markup)
+            .unwrap();
+        assert!(show_action(&mut s, markup, true));
+        assert!(s.actions.contains(&ActionId::Markup));
+        assert_eq!(s.actions.len(), MAX_ACTIONS);
+        // Turning an action that is already on, on again, is not a refusal.
+        assert!(show_action(&mut s, 1, true));
     }
 
     #[test]
@@ -2333,7 +2388,7 @@ mod tests {
         // A hidden row dragged among the shown ones stays hidden and the
         // list keeps the shown rows first: it lands first of the hidden.
         // Pdf and Share are listed only where they are available; Rename
-        // always is, last.
+        // always is, then Markup.
         let hidden = |head: &[ActionId]| {
             let mut v = head.to_vec();
             if ActionId::Pdf.available() {
@@ -2343,6 +2398,7 @@ mod tests {
                 v.push(ActionId::Share);
             }
             v.push(ActionId::Rename);
+            v.push(ActionId::Markup);
             v
         };
         show_action(&mut s, 1, false);
@@ -2369,7 +2425,7 @@ mod tests {
         );
         assert_eq!(s.actions.len(), 4);
         let before = s.clone();
-        move_action(&mut s, 12, 0);
+        move_action(&mut s, 99, 0);
         assert_eq!(s, before);
     }
 

@@ -18,6 +18,8 @@ pub enum FeatureIcon {
     ScanText,
     /// Converting images.
     Convert,
+    /// Drawing on pictures.
+    Markup,
     /// PDF pages.
     Pdf,
     /// Archives.
@@ -87,6 +89,12 @@ pub static FEATURES: &[Feature] = &[
         settings_page: None,
     },
     Feature {
+        key: "Markup",
+        name: || tr("Markup"),
+        icon: FeatureIcon::Markup,
+        settings_page: None,
+    },
+    Feature {
         key: "PDF Pages",
         name: || tr("PDF Pages"),
         icon: FeatureIcon::Pdf,
@@ -149,6 +157,7 @@ mod tests {
     fn find_ignores_ascii_case() {
         assert_eq!(find("pdf pages").unwrap().key, "PDF Pages");
         assert_eq!(find("KEEP AWAKE").unwrap().key, "Keep Awake");
+        assert_eq!(find("markup").unwrap().icon, FeatureIcon::Markup);
         assert!(find("Nothing").is_none());
         assert!(find("").is_none());
     }
