@@ -104,7 +104,7 @@ const PARKED: LogicalPosition = LogicalPosition {
 const WARM_DELAY: Duration = Duration::from_millis(200);
 /// How long the window stays as tall as before after the island shrinks, so
 /// the shrinking is seen: a little longer than the island's animation.
-const SHRINK_DELAY: Duration = Duration::from_millis(280);
+const SHRINK_DELAY: Duration = Duration::from_millis(460);
 /// How long the island in the corner by the clock stays open after a drop
 /// on its drop box, to show what came in.
 const DROP_CONFIRM: Duration = Duration::from_millis(1500);
