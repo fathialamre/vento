@@ -4,11 +4,12 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::time::Duration;
 
 use log::{debug, warn};
 use raw_window_handle::HasWindowHandle;
 use slint::winit_030::WinitWindowAccessor;
-use slint::{ComponentHandle, LogicalPosition};
+use slint::{ComponentHandle, LogicalPosition, Timer};
 use vento_platform::{IslandHome, Platform, PlatformError};
 
 use super::geometry::{self, Panel, WING_W, screen_key};
@@ -35,14 +36,26 @@ fn plan_sync(have: &[String], want: &[String]) -> (Vec<String>, Vec<String>) {
     (create, close)
 }
 
+/// Where a new copy waits, out of sight, while its native window is made.
+const PARKED: LogicalPosition = LogicalPosition {
+    x: -5000.0,
+    y: -5000.0,
+};
+/// How long a new copy stays parked, so its native window exists.
+const WARM_DELAY: Duration = Duration::from_millis(200);
+
 /// One copy: its window, and the screen it sits on.
 struct CopyWindow {
     key: String,
     window: IslandCopy,
     /// The home it is drawn for, to place it again as it shows.
-    home: Cell<IslandHome>,
-    /// Whether the window is shown now; a hidden one stays made.
-    shown: Cell<bool>,
+    home: Rc<Cell<IslandHome>>,
+    /// Whether the window is to be shown; a hidden one stays made.
+    shown: Rc<Cell<bool>>,
+    /// Whether its native window is set up (floating, keeping its frame,
+    /// taking no pointer): until then it stays parked out of sight, and
+    /// shows where it belongs once set up.
+    ready: Rc<Cell<bool>>,
 }
 
 /// What the live island's collapsed wings show at rest: the Pocket's count,
@@ -116,7 +129,9 @@ impl CopyIslands {
         for copy in self.copies.borrow().iter() {
             if let Some((_, home)) = wanted.iter().find(|(k, _)| *k == copy.key) {
                 copy.home.set(**home);
-                self.place(&copy.window, home);
+                if copy.ready.get() {
+                    place(&copy.window, home);
+                }
             }
         }
     }
@@ -197,12 +212,15 @@ impl CopyIslands {
         }
     }
 
-    /// Shows or hides `copy`, only if its state changes.
+    /// Shows or hides `copy`, only if its state changes. A copy still
+    /// being set up only notes it: it shows or hides once ready.
     fn set_shown(&self, copy: &CopyWindow, want: bool) {
-        if copy.shown.replace(want) == want {
+        if copy.shown.replace(want) == want || !copy.ready.get() {
             return;
         }
         if want {
+            // Placed while hidden, so it never shows anywhere else first.
+            place(&copy.window, &copy.home.get());
             if let Err(e) = copy.window.show() {
                 warn!("cannot show a copy of the island: {e}");
                 copy.shown.set(false);
@@ -210,8 +228,8 @@ impl CopyIslands {
             }
             // A hidden window may come back as a new native one: it gets
             // its overlay settings again, and its place.
-            self.set_up_native(&copy.window);
-            self.place(&copy.window, &copy.home.get());
+            set_up_native(self.platform.as_ref(), &copy.window);
+            place(&copy.window, &copy.home.get());
         } else if let Err(e) = copy.window.hide() {
             warn!("cannot hide a copy of the island: {e}");
         }
@@ -228,8 +246,10 @@ impl CopyIslands {
     }
 
     /// Makes the window of the copy on `key`'s screen, drawn for `home`
-    /// with what the copies show now, and hidden: showing it floats it
-    /// over the menu bar, never key, keeping its frame, taking no pointer.
+    /// with what the copies show now. It is shown parked out of sight for
+    /// [`WARM_DELAY`] so its native window exists, then set up to float
+    /// over the menu bar, never key, keeping its frame, taking no pointer;
+    /// then it hides, or moves to its place if it was asked to show.
     fn make(&self, key: &str, home: &IslandHome) -> Option<CopyWindow> {
         let window = match IslandCopy::new() {
             Ok(w) => w,
@@ -242,74 +262,40 @@ impl CopyIslands {
         window.set_wing(WING_W as f32);
         window.set_most(MOST_WING as f32);
         window.set_room(ROOM_BELOW as f32);
-        self.place(&window, home);
+        place(&window, home);
         self.apply_news(&window);
         self.apply_shimmer(&window);
         apply_wings(&window, self.wings.get());
         window.set_reduce_motion(self.reduce_motion.get());
-        debug!("copy of the island made on {key}");
-        Some(CopyWindow {
+        let copy = CopyWindow {
             key: key.to_string(),
             window,
-            home: Cell::new(*home),
-            shown: Cell::new(false),
-        })
-    }
-
-    /// Floats the copy's native window over the menu bar, keeps it from
-    /// taking key focus, keeps its frame, and has it take no pointer: an
-    /// empty input shape where the platform has one, and no hit-testing
-    /// (macOS has no input shape; clicks then fall through the whole
-    /// window). Run after every show, as the native window may be a new
-    /// one.
-    fn set_up_native(&self, window: &IslandCopy) {
-        match window.window().window_handle().window_handle() {
-            Ok(handle) => {
-                let raw = handle.as_raw();
-                if let Err(e) = self.platform.make_overlay(raw) {
-                    warn!("cannot float a copy of the island: {e}");
-                }
-                if let Err(e) = self.platform.make_non_key(raw) {
-                    warn!("cannot keep a copy of the island from taking key focus: {e}");
-                }
-                if let Err(e) = self.platform.keep_window_frame(raw) {
-                    warn!("cannot keep a copy of the island's frame: {e}");
-                }
-                match self.platform.set_input_rects(raw, &[]) {
-                    Ok(()) | Err(PlatformError::Unsupported) => {}
-                    Err(e) => warn!("cannot give a copy of the island no input shape: {e}"),
-                }
+            home: Rc::new(Cell::new(*home)),
+            shown: Rc::new(Cell::new(false)),
+            ready: Rc::new(Cell::new(false)),
+        };
+        copy.window.window().set_position(PARKED);
+        if let Err(e) = copy.window.show() {
+            warn!("cannot make a copy of the island: {e}");
+            return None;
+        }
+        let weak = copy.window.as_weak();
+        let platform = self.platform.clone();
+        let (home, shown, ready) = (copy.home.clone(), copy.shown.clone(), copy.ready.clone());
+        Timer::single_shot(WARM_DELAY, move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            set_up_native(platform.as_ref(), &window);
+            ready.set(true);
+            if shown.get() {
+                place(&window, &home.get());
+            } else if let Err(e) = window.hide() {
+                warn!("cannot hide a copy of the island: {e}");
             }
-            Err(e) => warn!("a copy of the island has no native window: {e}"),
-        }
-        match window
-            .window()
-            .with_winit_window(|w| w.set_cursor_hittest(false))
-        {
-            Some(Ok(())) => {}
-            Some(Err(e)) => warn!("cannot make a copy of the island take no pointer: {e}"),
-            None => warn!("a copy of the island has no native window for hit-testing"),
-        }
-    }
-
-    /// Sizes the copy for `home` and puts it where its island belongs: the
-    /// window centred on the collapsed island, at its top.
-    fn place(&self, window: &IslandCopy, home: &IslandHome) {
-        let f = geometry::frames(home, Panel::List);
-        let (notch_w, top_h) = (f.notch_w as f32, f.top_h as f32);
-        if window.get_notch_w() != notch_w {
-            window.set_notch_w(notch_w);
-        }
-        if window.get_top_h() != top_h {
-            window.set_top_h(top_h);
-        }
-        let width = f.notch_w + 2.0 * MOST_WING;
-        let x = f.collapsed.x + f.collapsed.w / 2.0 - width / 2.0;
-        let pos = LogicalPosition::new(x as f32, f.collapsed.y as f32);
-        let w = window.window();
-        if w.position().to_logical(w.scale_factor()) != pos {
-            w.set_position(pos);
-        }
+        });
+        debug!("copy of the island made on {key}");
+        Some(copy)
     }
 
     /// Gives `window` what the copies show of the news.
@@ -362,6 +348,62 @@ impl CopyIslands {
         if window.get_shimmer_id() != id {
             window.set_shimmer_id(id);
         }
+    }
+}
+
+/// Floats the copy's native window over the menu bar, keeps it from
+/// taking key focus, keeps its frame, and has it take no pointer: an
+/// empty input shape where the platform has one, and no hit-testing
+/// (macOS has no input shape; clicks then fall through the whole
+/// window). Run after every show, as the native window may be a new
+/// one.
+fn set_up_native(platform: &dyn Platform, window: &IslandCopy) {
+    match window.window().window_handle().window_handle() {
+        Ok(handle) => {
+            let raw = handle.as_raw();
+            if let Err(e) = platform.make_overlay(raw) {
+                warn!("cannot float a copy of the island: {e}");
+            }
+            if let Err(e) = platform.make_non_key(raw) {
+                warn!("cannot keep a copy of the island from taking key focus: {e}");
+            }
+            if let Err(e) = platform.keep_window_frame(raw) {
+                warn!("cannot keep a copy of the island's frame: {e}");
+            }
+            match platform.set_input_rects(raw, &[]) {
+                Ok(()) | Err(PlatformError::Unsupported) => {}
+                Err(e) => warn!("cannot give a copy of the island no input shape: {e}"),
+            }
+        }
+        Err(e) => warn!("a copy of the island has no native window: {e}"),
+    }
+    match window
+        .window()
+        .with_winit_window(|w| w.set_cursor_hittest(false))
+    {
+        Some(Ok(())) => {}
+        Some(Err(e)) => warn!("cannot make a copy of the island take no pointer: {e}"),
+        None => warn!("a copy of the island has no native window for hit-testing"),
+    }
+}
+
+/// Sizes the copy for `home` and puts it where its island belongs: the
+/// window centred on the collapsed island, at its top.
+fn place(window: &IslandCopy, home: &IslandHome) {
+    let f = geometry::frames(home, Panel::List);
+    let (notch_w, top_h) = (f.notch_w as f32, f.top_h as f32);
+    if window.get_notch_w() != notch_w {
+        window.set_notch_w(notch_w);
+    }
+    if window.get_top_h() != top_h {
+        window.set_top_h(top_h);
+    }
+    let width = f.notch_w + 2.0 * MOST_WING;
+    let x = f.collapsed.x + f.collapsed.w / 2.0 - width / 2.0;
+    let pos = LogicalPosition::new(x as f32, f.collapsed.y as f32);
+    let w = window.window();
+    if w.position().to_logical(w.scale_factor()) != pos {
+        w.set_position(pos);
     }
 }
 

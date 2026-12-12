@@ -79,7 +79,7 @@ use add::{AddPlan, Entry, Failure, Print, SavedPrints, plan_new, saved_content, 
 use clip::ClipController;
 use clip_view::{ClipView, set_rows_in_place, view_index};
 pub(crate) use follow::has_real_notch;
-use follow::{FollowBlock, Settle, may_follow, screen_at};
+use follow::{FollowBlock, Settle, may_enter, may_follow, screen_at};
 use geometry::{
     Frames, NewsRects, VirtualSpot, drag_spot, frames, hits, hold, home_at, hover_event,
     interactive_rects, island_inputs, screen_key, virtual_frames, virtual_mid_x, window_frame,
@@ -777,6 +777,9 @@ pub struct PocketController {
     full_checked: Cell<Option<Instant>>,
     /// The live drawn notch hides for a full screen app now.
     drawn_covered: Cell<bool>,
+    /// The screen the island last stayed off because an app is full
+    /// screen there, so that is logged once.
+    held_off: RefCell<Option<String>>,
     /// When the island last showed, hid, opened or closed: it follows the
     /// pointer only once that has finished animating.
     presented_at: Cell<Option<Instant>>,
@@ -960,6 +963,7 @@ impl PocketController {
             on_screen: RefCell::new(Vec::new()),
             full_checked: Cell::new(None),
             drawn_covered: Cell::new(false),
+            held_off: RefCell::new(None),
             presented_at: Cell::new(None),
             on_place_dropped: RefCell::new(None),
             saving_place: Cell::new(false),
@@ -2284,6 +2288,25 @@ impl PocketController {
             debug!("pocket stays for now: {block:?}");
             return;
         }
+        // A screen without a notch under an app's full screen would hide
+        // the drawn notch at once: the island stays where it is seen. The
+        // windows are read only for such a screen, once per settle.
+        let target = self
+            .homes
+            .borrow()
+            .iter()
+            .find(|h| screen_key(&h.screen) == key)
+            .copied();
+        if let Some(home) = target.filter(|h| h.notch.is_none())
+            && !may_enter(&home, &self.platform.on_screen_window_frames())
+        {
+            if self.held_off.borrow().as_deref() != Some(key.as_str()) {
+                debug!("pocket stays: an app is full screen on {key}");
+                *self.held_off.borrow_mut() = Some(key);
+            }
+            return;
+        }
+        *self.held_off.borrow_mut() = None;
         debug!("pocket follows the pointer to {key}");
         *self.wanted.borrow_mut() = Some(key);
         self.rehome();

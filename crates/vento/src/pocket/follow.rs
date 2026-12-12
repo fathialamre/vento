@@ -161,6 +161,14 @@ pub(super) fn covered(frames: &[Rect], screen: Rect) -> bool {
     frames.iter().any(|f| fills(*f, screen))
 }
 
+/// Whether the live island may follow the pointer onto `home`'s screen:
+/// always onto a real notch; onto a screen without one only while no app
+/// is full screen there (none of the on-screen `frames` fills it), as the
+/// drawn notch would hide at once and leave no island in sight.
+pub(super) fn may_enter(home: &IslandHome, frames: &[Rect]) -> bool {
+    home.notch.is_some() || !covered(frames, home.screen)
+}
+
 /// The keys of the screens without a real notch that an app's full screen
 /// covers (any of `frames` fills it), written into `out` (cleared first).
 /// A screen with a real notch is never covered: its copy stays.
@@ -241,6 +249,19 @@ mod tests {
 
     fn mac_key() -> String {
         screen_key(&mac().screen)
+    }
+
+    #[test]
+    fn follow_skips_a_full_screen_without_a_notch() {
+        let hp_full = [hp().screen];
+        // A full screen app on the HP: the island stays where it is.
+        assert!(!may_enter(&hp(), &hp_full));
+        // A window that leaves the menu bar: it goes.
+        let zoomed = [rect(1512.0, 24.0, 1920.0, 1056.0)];
+        assert!(may_enter(&hp(), &zoomed));
+        assert!(may_enter(&hp(), &[]));
+        // The notch screen always takes it back, full screen or not.
+        assert!(may_enter(&mac(), &[mac().screen]));
     }
 
     #[test]
