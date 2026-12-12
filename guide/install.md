@@ -21,12 +21,12 @@ Not there yet:
 - **Linux:** Share, and updating itself.
 
 On macOS, Vento asks for no special permissions: no Accessibility, no Input
-Monitoring. Only [Copy from screen](copy-from-screen.md#copy-from-screen) asks for Screen
-Recording, the first time you use it, and [Screenshots](screenshots.md#screenshots), if you
+Monitoring. Only [Copy from screen](copy-from-screen.md) asks for Screen
+Recording, the first time you use it, and [Screenshots](screenshots.md), if you
 turn it on, may ask to see the folder your screenshots are saved in.
 
 On macOS and Windows, Vento checks for new versions and updates itself (see
-[Privacy and network](privacy.md#privacy-and-network)). Mac versions before 0.3.0 cannot do
+[Privacy and network](privacy.md)). Mac versions before 0.3.0 cannot do
 this yet, so if you have one, update it by hand once: download the latest disk image
 and replace `Vento.app` as in [Install](#install-and-first-launch) below.
 
@@ -46,13 +46,13 @@ with a warning. You only need to get past this once.
 
 1. Open Vento. macOS says it could not verify it. Click **Done**.
 
-   ![macOS dialog saying Vento could not be verified](../.github/assets/gatekeeper-15-blocked.png)
+   ![macOS dialog saying Vento could not be verified](../site/assets/gatekeeper-15-blocked.png)
 
 2. Open **System Settings → Privacy & Security** and scroll down to the message
    about Vento. Click **Open Anyway**, confirm with your password or Touch ID,
    then click **Open** in the last dialog.
 
-   ![Privacy & Security settings: "Vento" was blocked to protect your Mac, with an Open Anyway button](../.github/assets/gatekeeper-15-open-anyway.png)
+   ![Privacy & Security settings: "Vento" was blocked to protect your Mac, with an Open Anyway button](../site/assets/gatekeeper-15-open-anyway.png)
 
 **macOS 13 Ventura and 14 Sonoma**
 
@@ -76,7 +76,7 @@ It removes the "downloaded from the internet" mark from Vento only.
 Vento lives in the menu bar, not in the Dock. Look for this icon at the top of
 your screen: <img src="../.github/assets/menu-bar.png" alt="Vento menu bar icon" height="22">
 
-The first time you use [Copy from screen](copy-from-screen.md#copy-from-screen), a Vento window
+The first time you use [Copy from screen](copy-from-screen.md), a Vento window
 explains why it needs Screen Recording and opens System Settings, where you switch
 it on for Vento (macOS may also show its own prompt). After you switch it on,
 macOS may ask you to reopen Vento. After each Vento update, switch it on again; if the switch does nothing,

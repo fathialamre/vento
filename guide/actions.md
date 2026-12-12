@@ -13,7 +13,7 @@ another one off first.
 ## Pocket
 
 A shelf for things you are carrying between places. Drop a file on **Pocket** and
-it waits in the [island](island.md#the-island) at the top of the screen. Later, drag it
+it waits in the [island](island.md) at the top of the screen. Later, drag it
 from the island into any folder or app.
 
 ![Releasing a file on Pocket, the island appearing at the top of the screen, then dragging the file from the island into the Clients folder](../.github/assets/pocket.gif)
@@ -92,7 +92,7 @@ become white when you pick JPEG or BMP. Vento never overwrites a file (you get
 
 Draws on a picture, on macOS, Windows and Linux. Drag an image and let go on
 **Markup**: a window opens with the picture. You can also open any screenshot in it
-from the [Screenshots](screenshots.md#screenshots) card or tab, whether or not Markup is on
+from the [Screenshots](screenshots.md) card or tab, whether or not Markup is on
 the wheel. Drop several images and the first one opens. The cell is dimmed when
 nothing you are dragging looks like a picture.
 
@@ -240,4 +240,4 @@ You can pick iTerm or another terminal app in the settings.
 Shows how big a file or folder is. For a folder, the size counts up live, with
 the three biggest things inside it.
 
-<img src="../.github/assets/info.png" alt="Info window for the Photos folder: 15.7 MB, 5 files, with the three biggest files listed" width="346">
+<img src="../site/assets/info.png" alt="Info window for the Photos folder: 15.7 MB, 5 files, with the three biggest files listed" width="346">

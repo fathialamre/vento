@@ -11,7 +11,7 @@ on Linux, in the top bar) to open the Quick panel. It tells you
 whether Vento is on or paused, with a button to pause or resume it, and puts the
 things you reach for most one click away:
 
-- **Copy text** starts [Copy from screen](copy-from-screen.md#copy-from-screen). It is left out on
+- **Copy text** starts [Copy from screen](copy-from-screen.md). It is left out on
   a Mac that cannot do that.
 - **Clipboard** opens the island on your clipboard history.
 - **Pocket** opens the island on the Pocket and says how many items it holds.
@@ -55,7 +55,7 @@ whichever Appearance or Theme you choose.
 clipboard history, the Pocket, the screenshots (when they are on), Keep Awake, undo the last move, copy or archive,
 pause Vento, Settings…, open the settings file, or quit.
 
-<img src="../.github/assets/menu.png" alt="Vento menu with Copy from screen, Open clipboard history, Open the Pocket, Start Keep Awake, Undo last move, Pause Vento, Settings…, Open settings file and Quit Vento" width="170">
+<img src="../site/assets/menu.png" alt="Vento menu with Copy from screen, Open clipboard history, Open the Pocket, Start Keep Awake, Undo last move, Pause Vento, Settings…, Open settings file and Quit Vento" width="170">
 
 Prefer a text file? Everything is also in `settings.toml`; see
 [SETTINGS.md](../SETTINGS.md).
