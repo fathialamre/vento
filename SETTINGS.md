@@ -321,7 +321,7 @@ reverse = false
 
 Copy from screen needs macOS 14 or later; on macOS 13 the menu item and the
 Copy from screen page are hidden and the shortcut is not registered. The
-first use asks for Screen Recording; see the [README](README.md#copy-from-screen).
+first use asks for Screen Recording; see the [guide](guide/copy-from-screen.md).
 
 ## Where Vento keeps its data
 
