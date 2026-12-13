@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: User guide
+    url: https://github.com/fathialamre/vento/blob/main/guide/README.md
+    about: How each part of Vento works, install steps and common questions.
