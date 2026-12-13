@@ -28,7 +28,7 @@
   <a href="https://github.com/fathialamre/vento/issues">Report an issue</a>
 </p>
 
-![Dragging a PDF in Finder, pressing Ctrl to open the Vento wheel, releasing on Copy, then pasting the file into another folder](.github/assets/hero.gif)
+![Dragging a photo in Finder, pressing Ctrl to open the Vento wheel, holding on Convert and releasing on WebP; the notch reports the converted file and the new WebP appears in the folder](.github/assets/wheel-convert.gif)
 
 Start dragging a file, press **Ctrl**, and a small wheel opens under the pointer.
 Let go over an action: copy the file, move it to a folder you use often, zip it,
@@ -64,7 +64,7 @@ More in [Your first drag](guide/first-drag.md).
 <table>
   <tr>
     <td width="50%" valign="top">
-      <a href="guide/actions.md#pocket"><img src=".github/assets/pocket.gif" alt="Releasing a file on Pocket, the island appearing at the top of the screen, then dragging the file from the island into a folder"></a>
+      <a href="guide/actions.md#pocket"><img src=".github/assets/island-pocket.gif" alt="Dropping a picture on the notch to park it in the Pocket, then hovering the island: it opens with a soft spring, and its Clipboard tab lists recent copies"></a>
       <br><b><a href="guide/actions.md#pocket">Pocket</a></b>: park files at the top of the screen and drag them out later.
     </td>
     <td width="50%" valign="top">
