@@ -1,0 +1,28 @@
+name: Feature request
+description: An idea for Vento.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Describe the task, not the button. "I keep moving invoices into a dated folder" helps more than "add a Date button".
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?
+      description: With Vento, another app, or by hand.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Vento to do?
+  - type: checkboxes
+    id: systems
+    attributes:
+      label: Systems you would use it on
+      options:
+        - label: macOS
+        - label: Windows
+        - label: Linux

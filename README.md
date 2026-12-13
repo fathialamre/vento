@@ -147,8 +147,9 @@ cargo run -p vento --release
 [BUILDING.md](BUILDING.md) explains how the code is laid out, how to build each
 system's release files, and the checks to run before sending a change.
 [SETTINGS.md](SETTINGS.md) covers the settings file and where Vento keeps its data,
-and [lang/README.md](lang/README.md) the translations. Help with Linux and Windows
-support is especially welcome.
+and [lang/README.md](lang/README.md) the translations. To help, start with
+[CONTRIBUTING.md](CONTRIBUTING.md): bug reports, translations and code are all
+welcome, Linux and Windows support especially.
 
 ## License
 

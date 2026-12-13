@@ -1,0 +1,55 @@
+name: Bug report
+description: Something in Vento does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for taking the time. The more exact the steps, the faster it gets fixed.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What did you see, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to show it
+      description: From a fresh start, what do you do to see the problem?
+      placeholder: |
+        1. Drag a PDF from the Desktop
+        2. Release it on Convert
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - macOS
+        - Windows
+        - Linux (GNOME)
+    validations:
+      required: true
+  - type: input
+    id: system-version
+    attributes:
+      label: System version
+      placeholder: macOS 15.2, Windows 11 24H2, Ubuntu 24.04 …
+    validations:
+      required: true
+  - type: input
+    id: vento-version
+    attributes:
+      label: Vento version
+      description: Settings → About.
+      placeholder: "0.4.0"
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Screenshots, recordings or anything else
+      description: A screenshot or short screen recording helps a lot.
