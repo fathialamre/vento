@@ -131,7 +131,7 @@ msgstr "Depois do nome"
 
 #: crates/vento/ui/screen_access.slint:125
 msgid "After you switch it on, macOS may ask you to reopen Vento. After each Vento update, switch it on again; if the switch does nothing, remove Vento with the minus button and add it again."
-msgstr "Depois de ativar, o macOS pode pedir para você reabrir o Vento. Após cada atualização do Vento, ative de novo; se nada acontecer, remova o Vento com o botão de menos e adicione-o novamente."
+msgstr "Reative o Vento após cada atualização. Se a alteração não tiver efeito, remova e adicione-o novamente."
 
 #: crates/vento-core/src/share.rs:51
 msgid "AirDrop"
@@ -1083,7 +1083,7 @@ msgstr "Dentro de uma pasta que também será renomeada"
 
 #: crates/vento/src/updater/error.rs:35
 msgid "Install Vento with its setup to update it"
-msgstr "Instale o Vento com o instalador dele para atualizá-lo"
+msgstr "Use o instalador do Vento para atualizá-lo"
 
 #: crates/vento/src/settings_window/mod.rs:212
 msgid "Island"
@@ -2817,7 +2817,7 @@ msgstr "minúsculas"
 
 #: crates/vento/ui/settings_pages.slint:1876
 msgid "macOS saves a screenshot about 5 seconds late while its floating thumbnail is on. To get the card at once, turn off Show Floating Thumbnail in the Screenshot app (⇧⌘5) → Options."
-msgstr "O macOS salva a captura de tela uns 5 segundos depois enquanto a miniatura flutuante está ativada. Para ver o cartão na hora, desative Mostrar Miniatura Flutuante no app Captura de Tela (⇧⌘5) → Opções."
+msgstr "O macOS salva capturas de tela 5 segundos após a miniatura flutuante. Desative Mostrar Miniatura Flutuante no app Capturas de Tela para ver o cartão imediatamente."
 
 #: crates/vento/src/settings_window/mod.rs:1813
 msgid "macOS uses this shortcut"
