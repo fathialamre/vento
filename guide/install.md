@@ -13,7 +13,7 @@ Vento is in **early beta**. If something breaks or feels off, please
 |---|---|---|
 | **macOS** | **[Download the latest Vento](https://github.com/fathialamre/vento/releases/latest)** (`vento-…-macos-arm64.dmg`, or the `.zip` with the same files) | macOS 13 or later on Apple Silicon (M1 or newer). On an Intel Mac, [build it yourself](../BUILDING.md). |
 | **Windows** | The setup comes with the next release. Until then, [build it yourself](../BUILDING.md#windows). | Windows 10 or 11, on an x64 or ARM64 PC. |
-| **Linux** | **[Download the latest Vento](https://github.com/fathialamre/vento/releases/latest)** (`vento_…_amd64.deb`, or `_arm64.deb` on an ARM64 PC), or install from source, see [Linux](#linux). | Ubuntu 24.04 or later, with GNOME 46 to 50 on Wayland. |
+| **Linux** | **[Download the latest Vento](https://github.com/fathialamre/vento/releases/latest)** (`vento_…_amd64.deb`, or `_arm64.deb` on an ARM64 PC) on Ubuntu, or install from source on Fedora and elsewhere, see [Linux](#linux). | GNOME 46 to 50 on Wayland. Ubuntu 24.04 or later for the package. |
 
 Not there yet:
 
@@ -108,15 +108,25 @@ It puts the app and the extension in place, turns the extension on and starts
 Vento at every login. Log out and back in once so GNOME loads the extension.
 The first launch asks you to allow Vento's global shortcuts.
 
-On another system with GNOME, build it from source. The install script puts the
+On Fedora and elsewhere with GNOME, the `.deb` does not install: build it from
+source instead. The install script puts the
 app, its launcher, the extension and a start at login in place for your user:
 
 ```sh
+# Ubuntu
 sudo apt install build-essential libfontconfig1-dev libxkbcommon-dev libglib2.0-dev libheif-dev libpoppler-glib-dev libxkbcommon-x11-0
+# Fedora
+sudo dnf install gcc pkgconf-pkg-config fontconfig-devel libxkbcommon-devel glib2-devel libheif-devel poppler-glib-devel libxkbcommon-x11 tesseract tesseract-langpack-eng tesseract-langpack-ara
 git clone https://github.com/fathialamre/vento.git
 cd vento
 scripts/install-linux.sh
 ```
+
+Fedora releases shipping GNOME 46 to 50 are the ones that fit; a newer GNOME
+needs the extension's `shell-version` list to grow first. On Fedora, HEIC in
+Convert also needs the libde265 and x265 plugins, which Fedora does not ship;
+with RPM Fusion's free repository enabled, `libheif-freeworld` provides them.
+Without them HEIC is just not offered.
 
 It needs [Rust](https://rustup.rs) and about 7 GB of memory for the release
 build. Log out and back in once so GNOME loads the extension. To update, pull
@@ -133,6 +143,6 @@ Vento opens a short setup the first time: pick a language and a look, try the wh
   clipboard history too, delete the folder `~/Library/Application Support/vento`.
 - **Windows:** uninstall Vento from **Settings → Apps → Installed apps**. Your
   settings and Pocket stay in `%APPDATA%\vento`; delete that folder to remove them.
-- **Linux:** run `sudo apt remove vento` if you installed the package, or
-  `scripts/install-linux.sh --uninstall` if you built it. Both keep your
+- **Linux:** run `sudo apt remove vento` if you installed the Ubuntu package, or
+  `scripts/install-linux.sh --uninstall` if you built it (as on Fedora). Both keep your
   settings and data in `~/.config/vento` and `~/.local/share/vento`.

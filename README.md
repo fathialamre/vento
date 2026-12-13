@@ -43,7 +43,7 @@ Vento runs on macOS, Windows and Linux (GNOME). It is free and open source.
 | System | Download | Needs |
 |---|---|---|
 | **macOS** | **[Vento for Mac](https://github.com/fathialamre/vento/releases/latest)** (`vento-…-macos-arm64.dmg`) | macOS 13 or later on Apple Silicon |
-| **Linux** | **[Vento for Ubuntu](https://github.com/fathialamre/vento/releases/latest)** (`vento_…_amd64.deb` or `_arm64.deb`) | Ubuntu 24.04 or later, GNOME 46 to 50 on Wayland |
+| **Linux** | **[Vento for Ubuntu](https://github.com/fathialamre/vento/releases/latest)** (`vento_…_amd64.deb` or `_arm64.deb`); on Fedora, [build it from source](BUILDING.md#linux) | GNOME 46 to 50 on Wayland; Ubuntu 24.04 or later for the package |
 | **Windows** | The setup comes with the next release; until then [build it yourself](BUILDING.md#windows) | Windows 10 or 11, x64 or ARM64 |
 
 Vento is in **early beta**. The [install guide](guide/install.md) walks through
@@ -128,8 +128,9 @@ and nothing else: no analytics, no data about you or your files. See
 You only get past this once; the [install guide](guide/install.md#macos) shows how.
 
 **Which Linux does it run on?**
-GNOME on Wayland. The package for Ubuntu 24.04 or later installs a small GNOME
-Shell extension with it; see [Linux](guide/install.md#linux).
+GNOME on Wayland, versions 46 to 50. The package for Ubuntu 24.04 or later
+installs a small GNOME Shell extension with it; on Fedora the package does not
+install, so build from source instead. See [Linux](guide/install.md#linux).
 
 **How do I remove it?**
 See [Uninstall](guide/install.md#uninstall).

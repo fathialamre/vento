@@ -48,8 +48,20 @@ if [ "${1:-}" = --uninstall ]; then
     exit 0
 fi
 
-if ! ldconfig -p 2>/dev/null | grep -q 'libxkbcommon-x11\.so\.0'; then
-    echo "Vento needs libxkbcommon-x11 to run: sudo apt install libxkbcommon-x11-0" >&2
+# ldconfig lives in /sbin on Fedora, which is not always on a user's PATH.
+ldconfig_bin=$(command -v ldconfig 2>/dev/null || true)
+if [ -z "$ldconfig_bin" ] && [ -x /sbin/ldconfig ]; then
+    ldconfig_bin=/sbin/ldconfig
+fi
+if [ -n "$ldconfig_bin" ] && ! "$ldconfig_bin" -p 2>/dev/null | grep -q 'libxkbcommon-x11\.so\.0'; then
+    if command -v dnf >/dev/null 2>&1; then
+        hint="sudo dnf install libxkbcommon-x11"
+    elif command -v apt-get >/dev/null 2>&1; then
+        hint="sudo apt install libxkbcommon-x11-0"
+    else
+        hint="install libxkbcommon-x11 with your package manager"
+    fi
+    echo "Vento needs libxkbcommon-x11 to run: $hint" >&2
 fi
 
 cargo build -p vento --release

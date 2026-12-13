@@ -18,5 +18,7 @@ later, and asks for **Screen Recording** the first time you use it (see
 and later may ask you from time to time to confirm that Vento can keep recording
 the screen; that is normal. On Linux, the Vento extension dims the screen and
 Tesseract reads the text, also on your computer; the Ubuntu package brings it
-with English and Arabic. Change the shortcut on the **Copy from
+with English and Arabic. A build from source needs Tesseract installed by
+hand: on Fedora, `tesseract` with `tesseract-langpack-eng` and
+`tesseract-langpack-ara`. Change the shortcut on the **Copy from
 screen** page of the Settings window.

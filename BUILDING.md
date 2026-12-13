@@ -103,9 +103,13 @@ cargo test --workspace
 
 ## Linux
 
-Vento runs on GNOME on Wayland (built and tried on Ubuntu 26.04). Wayland lets
-no app see the pointer, drags in other apps or the clipboard, or place its own
-windows, so Vento comes in two parts:
+Vento runs on GNOME on Wayland (built and tried on Ubuntu 26.04), on GNOME 46
+to 50. On Fedora that is the releases shipping those GNOME versions; newer
+Fedora releases need the extension's `shell-version` list to grow first. The
+Ubuntu package below does not install on Fedora: build from source there
+(`scripts/install-linux.sh`). Wayland lets no app see the pointer, drags in
+other apps or the clipboard, or place its own windows, so Vento comes in two
+parts:
 
 - the app, whose windows are X11 windows under XWayland, so the wheel and the
   Pocket island can sit exactly under the cursor, above every window;
@@ -118,13 +122,29 @@ Building needs a few development packages:
 sudo apt install build-essential libfontconfig1-dev libxkbcommon-dev libglib2.0-dev libheif-dev libpoppler-glib-dev
 ```
 
-and running needs `libxkbcommon-x11-0` (`sudo apt install libxkbcommon-x11-0`).
+On Fedora the same development files come from dnf, under their `-devel`
+names:
+
+```sh
+sudo dnf install gcc pkgconf-pkg-config fontconfig-devel libxkbcommon-devel glib2-devel libheif-devel poppler-glib-devel
+```
+
+and running needs `libxkbcommon-x11-0` on Ubuntu and `libxkbcommon-x11` on
+Fedora (`sudo dnf install libxkbcommon-x11`).
 Convert reads and writes HEIC with libheif's plugins; without them HEIC is
 just not offered:
 
 ```sh
 sudo apt install libheif-plugin-libde265 libheif-plugin-x265
 ```
+
+Fedora does not ship those HEVC plugins in its own repositories. With RPM
+Fusion's free repository enabled, `libheif-freeworld` provides the libde265
+(decoding) and x265 (encoding) plugins instead; without it, HEIC is simply
+not offered on Fedora either. Copy from screen needs Tesseract with English
+or Arabic installed by hand on a source build (`tesseract-ocr` with its
+`-eng`/`-ara` packages on Ubuntu; `tesseract` with
+`tesseract-langpack-eng`/`tesseract-langpack-ara` on Fedora).
 
 To install Vento for your user (the app in `~/.local/bin`, its launcher and
 icon, the extension, enabled, and a start at every login):
