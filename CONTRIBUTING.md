@@ -70,6 +70,12 @@ Quit any other copy of Vento first, so two wheels don't open at once.
   recording helps a lot for anything you can see.
 - Say which systems you tried it on. If you could only try macOS, that is fine;
   just say so.
+- Run your change yourself before you send it. Using an AI tool to help is
+  fine, but you are the one answering for the change: read every line of it,
+  and say how you tried it. Pull requests that were never run, or that look
+  generated without a human going over them, are closed.
+- Translations are reviewed by people who speak the language. If you don't,
+  leave the translation issues to someone who does.
 
 ## Code of conduct
 
