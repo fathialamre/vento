@@ -35,6 +35,7 @@ cat > "$app/Contents/Info.plist" <<EOF
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>en</string>
+		<string>de</string>
 		<string>ar</string>
 		<string>es</string>
 		<string>fr</string>

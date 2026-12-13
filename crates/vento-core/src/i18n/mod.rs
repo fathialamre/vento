@@ -43,6 +43,12 @@ pub const LANGUAGES: &[Language] = &[
         font: "",
     },
     Language {
+        code: "de",
+        name: "Deutsch",
+        rtl: false,
+        font: "",
+    },
+    Language {
         code: "ar",
         name: "العربية",
         rtl: true,
@@ -198,6 +204,7 @@ macro_rules! po_file {
 
 /// The catalog file of every language but English, by code.
 const CATALOG_FILES: &[(&str, &str)] = &[
+    po_file!("de"),
     po_file!("ar"),
     po_file!("es"),
     po_file!("fr"),
@@ -469,11 +476,11 @@ msgstr[1] ""
 
     #[test]
     fn automatic_takes_the_first_preferred_language_vento_has() {
-        assert_eq!(
-            resolve("auto", &["de-DE".into(), "ar-LY".into()]).code,
-            "ar"
-        );
-        assert_eq!(resolve("auto", &["de-DE".into()]).code, "en");
+    assert_eq!(
+        resolve("auto", &["de-DE".into(), "ar-LY".into()]).code,
+        "de"
+    );
+        assert_eq!(resolve("auto", &["de-DE".into()]).code, "de");
         assert_eq!(resolve("auto", &[]).code, "en");
         assert_eq!(resolve("auto", &["ar_LY.UTF-8".into()]).code, "ar");
         assert_eq!(resolve("auto", &["ar@tashkeel".into()]).code, "ar");
@@ -492,19 +499,20 @@ msgstr[1] ""
     #[test]
     fn languages_are_english_then_arabic_then_the_others() {
         let codes: Vec<_> = LANGUAGES.iter().map(|l| (l.code, l.rtl)).collect();
-        assert_eq!(
-            codes,
-            vec![
-                ("en", false),
-                ("ar", true),
-                ("es", false),
-                ("fr", false),
-                ("it", false),
-                ("pt", false),
-                ("pt_BR", false),
-                ("tr", false),
-            ]
-        );
+    assert_eq!(
+        codes,
+        vec![
+            ("en", false),
+            ("de", false),
+            ("ar", true),
+            ("es", false),
+            ("fr", false),
+            ("it", false),
+            ("pt", false),
+            ("pt_BR", false),
+            ("tr", false),
+        ]
+    );
     }
 
     #[test]
