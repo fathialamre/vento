@@ -172,6 +172,11 @@ Visual Studio Build Tools with the C++ tools (and the Windows SDK, which brings
 build for x64. `cargo run -p vento` starts a debug build, with a console window
 for its log; release builds have none.
 
+The C runtime is linked into `vento.exe` (`+crt-static`, set in
+`.cargo/config.toml`), so it starts on a PC without the Visual C++
+Redistributable; CI fails if the exe names a runtime DLL again. A `RUSTFLAGS`
+variable replaces that setting, so leave it unset for release builds.
+
 To build the installer (one setup for x64 and ARM64 PCs, which installs for
 the current user without administrator rights):
 
