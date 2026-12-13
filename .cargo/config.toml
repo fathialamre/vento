@@ -1,0 +1,5 @@
+# Windows: the C runtime goes inside vento.exe (/MT), so the app starts on a
+# PC without the Visual C++ Redistributable. The Microsoft Store refuses an
+# app that needs VCRUNTIME140.dll without saying so (policy 10.2.4.1).
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]
