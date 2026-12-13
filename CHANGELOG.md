@@ -20,6 +20,7 @@ same versions and the same keys.
 - Markup: Put the picture on a soft background, with a new random one at every press. Save the result to the Pocket, or as a new PNG next to the original with Undo; the original is never changed.
 - Markup: Open a screenshot in Markup with the pencil button beside Trash, on its card and in the Screenshots tab.
 - Wheel: The wheel holds 12 actions, so to switch another on when 12 are showing, turn one off first. Settings → Wheel.
+- Updates: A Homebrew cask for macOS is prepared in the repository, ready to submit once the signed 0.4.0 release is out; until then, install from the disk image.
 
 ## [0.3.1] - 2026-11-05
 

@@ -91,6 +91,35 @@ Windows no update; the same goes for the Mac and its zip.
 and fails if there is none. Do not mark the release as a draft or prerelease:
 the updater ignores both, and ignores tags with a suffix such as `v0.4.0-beta`.
 
+## Homebrew cask (macOS)
+
+`packaging/homebrew/vento.rb` is the cask for `brew install --cask vento`,
+following the [Cask Cookbook](https://docs.brew.sh/Cask-Cookbook): it downloads
+`vento-<version>-macos-arm64.dmg`, installs `Vento.app`, and its `zap` removes
+`~/Library/Application Support/vento`. It is not in `homebrew/homebrew-cask`
+yet, so `brew install --cask vento` does not work yet. Homebrew requires
+Gatekeeper-assessable apps to pass its checks, so the cask waits for the first
+signed and notarized release (0.4.0); until then the disk image above is the
+way to install on a Mac.
+
+Once that release is on the Releases page, point the cask at it, test the file
+in a `homebrew-cask` checkout on a Mac, and open the pull request there:
+
+```sh
+scripts/update-homebrew-cask.sh        # or: scripts/update-homebrew-cask.sh 0.4.0
+cp packaging/homebrew/vento.rb /path/to/homebrew-cask/Casks/v/vento.rb
+HOMEBREW_NO_INSTALL_FROM_API=1 brew install --cask vento
+brew audit --new --cask vento
+brew style --fix --cask vento
+brew livecheck --cask vento
+brew uninstall --cask vento
+HOMEBREW_NO_INSTALL_FROM_API=1 brew install --cask vento
+brew uninstall --zap --cask vento      # removes ~/Library/Application Support/vento too
+```
+
+Each later release bumps the cask with the same script, and homebrew-cask's
+autobump follows the cask's `livecheck` block.
+
 ## Before you send a change
 
 CI runs these on macOS, Linux and Windows; run them locally first:
