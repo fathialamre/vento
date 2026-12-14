@@ -18,7 +18,7 @@ to 60) by day, with a closer look and **Show in Finder**. <!-- screenshot: tab -
 
 When you turn it on, macOS may ask once to let Vento see the folder your
 screenshots are saved in (the Desktop, Documents or Downloads). It ties that
-permission to the exact build, and Vento is not signed by Apple yet, so after an
-update it may ask again, only when you open the tab or its Settings page, never
-at launch. **Tip:** the Screenshot app's floating thumbnail makes macOS save the
+permission to the app's signature; versions before 0.4.0 were not signed by Apple,
+so after updating from one of them it may ask again, only when you open the tab or
+its Settings page, never at launch. **Tip:** the Screenshot app's floating thumbnail makes macOS save the
 file about 5 seconds late; turn off **Show Floating Thumbnail** for an instant card.

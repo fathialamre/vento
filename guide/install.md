@@ -37,41 +37,8 @@ and replace `Vento.app` as in [Install](#install-and-first-launch) below.
 1. Open the `.dmg` you downloaded. A window opens with `Vento.app` and a link to
    **Applications** (from the zip you get a `vento-…` folder with `Vento.app` in it).
 2. Drag `Vento.app` onto **Applications**.
-3. Open it.
-
-Vento is not notarized by Apple yet, so the first time you open it macOS stops it
-with a warning. You only need to get past this once.
-
-**macOS 15 Sequoia and later**
-
-1. Open Vento. macOS says it could not verify it. Click **Done**.
-
-   ![macOS dialog saying Vento could not be verified](../site/assets/gatekeeper-15-blocked.png)
-
-2. Open **System Settings → Privacy & Security** and scroll down to the message
-   about Vento. Click **Open Anyway**, confirm with your password or Touch ID,
-   then click **Open** in the last dialog.
-
-   ![Privacy & Security settings: "Vento" was blocked to protect your Mac, with an Open Anyway button](../site/assets/gatekeeper-15-open-anyway.png)
-
-**macOS 13 Ventura and 14 Sonoma**
-
-1. In Applications, hold **Control** and click `Vento.app` (or right-click it).
-2. Choose **Open**, then **Open** again in the dialog.
-
-<details>
-<summary>Still blocked?</summary>
-
-If macOS says Vento "is damaged and can't be opened", it is reacting to the
-download mark on the app, not to a real problem. Open the **Terminal** app,
-paste this line and press Return, then open Vento again:
-
-```sh
-xattr -dr com.apple.quarantine /Applications/Vento.app
-```
-
-It removes the "downloaded from the internet" mark from Vento only.
-</details>
+3. Open it. Vento is signed and notarized by Apple, so macOS only asks once
+   whether to open an app downloaded from the internet. Click **Open**.
 
 Vento lives in the menu bar, not in the Dock. Look for this icon at the top of
 your screen: <img src="../.github/assets/menu-bar.png" alt="Vento menu bar icon" height="22">
@@ -79,8 +46,9 @@ your screen: <img src="../.github/assets/menu-bar.png" alt="Vento menu bar icon"
 The first time you use [Copy from screen](copy-from-screen.md), a Vento window
 explains why it needs Screen Recording and opens System Settings, where you switch
 it on for Vento (macOS may also show its own prompt). After you switch it on,
-macOS may ask you to reopen Vento. After each Vento update, switch it on again; if the switch does nothing,
-remove Vento with the minus button and add it again.
+macOS may ask you to reopen Vento. After updating from a version before 0.4.0, switch it
+on again once; if the switch does nothing, remove Vento with the minus button and add
+it again.
 
 ### Windows
 
