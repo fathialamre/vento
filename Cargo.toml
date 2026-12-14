@@ -22,6 +22,9 @@ strip = true
 # softbuffer 0.4 draws macOS windows as opaque (NoneSkipFirst), which loses
 # the transparency of every vento window under Slint's software renderer.
 # The vendored copy marks the pixels premultiplied instead; drop it once a
-# softbuffer release with `AlphaMode` reaches Slint.
+# softbuffer release with `AlphaMode` reaches Slint. It also turns off Core
+# Animation's quarter-second animation when a window moves to a screen with
+# another scale factor, which grew the island from a corner into place;
+# check that a newer softbuffer does the same before dropping the copy.
 [patch.crates-io]
 softbuffer = { path = "vendor/softbuffer" }
