@@ -12,7 +12,7 @@ applies everywhere. An entry may end with where to find it, as a sentence
 such as `Settings → About.` The Arabic text is in `CHANGELOG.ar.md`, with the
 same versions and the same keys.
 
-## [0.4.0] - 2026-12-13
+## [0.4.0] - 2026-12-14
 
 ### Summary
 Vento gains Markup for drawing on pictures, and the island can follow you to every screen on a Mac with a notch and opens with a soft spring.
@@ -26,6 +26,11 @@ Vento gains Markup for drawing on pictures, and the island can follow you to eve
 
 ### Changed
 - Pocket: The island opens with a soft spring: it widens, drops a little past its size and settles, then closes quickly. With reduced motion it opens and closes at once.
+- Updates: Vento on the Mac is signed and notarized by Apple, so it opens with no warning at the first launch and after every update.
+- Settings: Text that runs over several lines has more space between them.
+
+### Fixed
+- Pocket: With two screens of different sharpness, the island no longer grows from a corner when it moves to the other screen.
 
 ## [0.3.1] - 2026-11-05
 
