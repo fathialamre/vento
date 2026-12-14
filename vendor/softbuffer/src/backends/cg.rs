@@ -67,12 +67,18 @@ impl Observer {
             .objectForKey(unsafe { NSKeyValueChangeNewKey })
             .expect("requested change dictionary did not contain `NSKeyValueChangeNewKey`");
 
-        // NOTE: Setting these values usually causes a quarter second animation to occur, which is
-        // undesirable.
-        //
-        // However, since we're setting them inside an observer, there already is a transaction
-        // ongoing, and as such we don't need to wrap this in a `CATransaction` ourselves.
+        // NOTE: Setting these values causes a quarter second animation to occur, which is
+        // undesirable: moving the window to a screen with another scale factor would show the
+        // first frame at the wrong size, growing or shrinking from the top-left corner into
+        // place. The transaction already under way in the observer does not disable actions, so
+        // a nested one does.
+        CATransaction::begin();
+        CATransaction::setDisableActions(true);
+        Self::apply(layer, key_path, new);
+        CATransaction::commit();
+    }
 
+    fn apply(layer: &CALayer, key_path: Option<&NSString>, new: Retained<AnyObject>) {
         if key_path == Some(ns_string!("contentsScale")) {
             let new = new.downcast::<NSNumber>().unwrap();
             let scale_factor = new.as_cgfloat();

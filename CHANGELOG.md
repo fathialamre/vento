@@ -12,7 +12,10 @@ applies everywhere. An entry may end with where to find it, as a sentence
 such as `Settings → About.` The Arabic text is in `CHANGELOG.ar.md`, with the
 same versions and the same keys.
 
-## [Unreleased]
+## [0.4.0] - 2026-12-14
+
+### Summary
+Vento gains Markup for drawing on pictures, and the island can follow you to every screen on a Mac with a notch and opens with a soft spring.
 
 ### Added
 - Pocket: On a Mac with a notch screen, the island can follow the pointer to the screen you are on, or show on every screen. Settings → Island → Screens.
@@ -20,6 +23,14 @@ same versions and the same keys.
 - Markup: Put the picture on a soft background, with a new random one at every press. Save the result to the Pocket, or as a new PNG next to the original with Undo; the original is never changed.
 - Markup: Open a screenshot in Markup with the pencil button beside Trash, on its card and in the Screenshots tab.
 - Wheel: The wheel holds 12 actions, so to switch another on when 12 are showing, turn one off first. Settings → Wheel.
+
+### Changed
+- Pocket: The island opens with a soft spring: it widens, drops a little past its size and settles, then closes quickly. With reduced motion it opens and closes at once.
+- Updates: Vento on the Mac is signed and notarized by Apple, so it opens with no warning at the first launch and after every update.
+- Settings: Text that runs over several lines has more space between them.
+
+### Fixed
+- Pocket: With two screens of different sharpness, the island no longer grows from a corner when it moves to the other screen.
 
 ## [0.3.1] - 2026-11-05
 
