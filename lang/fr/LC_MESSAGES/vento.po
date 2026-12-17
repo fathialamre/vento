@@ -21,7 +21,7 @@ msgstr "« {name} » est protégé"
 
 #: crates/vento/ui/rename.slint:814
 msgid "* for the whole name"
-msgstr "* pour le nom entier"
+msgstr "* pour tout le nom"
 
 #: crates/vento/src/notice.rs:48
 msgid "+1 h"
@@ -183,7 +183,7 @@ msgstr "Automatique (langue du système)"
 
 #: crates/vento/src/main.rs:481
 msgid "Awake ends in 5 min"
-msgstr "Rester éveillé se termine dans 5 min"
+msgstr "Fin de Rester éveillé dans 5 min"
 
 #: crates/vento-core/src/awake.rs:123
 msgid "Awake for less than a minute more"
@@ -537,7 +537,7 @@ msgstr "Copier le chemin"
 
 #: crates/vento/ui/pocket.slint:975
 msgid "Copy something and it shows up here"
-msgstr "Copiez quelque chose et il apparaîtra ici"
+msgstr "Copiez quelque chose : il apparaîtra ici"
 
 #: crates/vento/ui/pocket.slint:1978
 msgid "Copy text"
@@ -623,7 +623,7 @@ msgstr "Impossible d’ouvrir le PDF : {reason}"
 
 #: crates/vento/src/exec.rs:254
 msgid "Couldn't open the picture: {reason}"
-msgstr "Impossible d’ouvrir l’image : {reason}"
+msgstr "Impossible d’ouvrir l’image : {reason}"
 
 #: crates/vento/src/exec.rs:246
 msgid "Couldn't open the terminal: {reason}"
@@ -635,11 +635,11 @@ msgstr "Impossible d’ouvrir : {reason}"
 
 #: crates/vento-core/src/rename/labels.rs:200
 msgid "Couldn't put back {name}: {reason}. Nothing was changed."
-msgstr "Impossible de rétablir {name} : {reason}. Rien n’a été modifié."
+msgstr "Impossible de rétablir {name} : {reason}. Rien n’a été modifié."
 
 #: crates/vento-core/src/rename/labels.rs:202
 msgid "Couldn't put back {name}: {reason}. These items could not be put back:"
-msgstr "Impossible de rétablir {name} : {reason}. Ces éléments n’ont pas pu être rétablis :"
+msgstr "Impossible de rétablir {name} : {reason}. Ces éléments n’ont pas pu être rétablis :"
 
 #: crates/vento/src/rename/mod.rs:183
 msgid "Couldn't read the items"
@@ -785,7 +785,7 @@ msgstr "Faites glisser une ligne par sa poignée pour changer la place de l’ac
 msgid "Drag all {n}"
 msgid_plural "Drag all {n}"
 msgstr[0] "Faire glisser {n}"
-msgstr[1] "Faire glisser les {n}"
+msgstr[1] "Faire glisser les {n} éléments"
 
 #: crates/vento/ui/settings_window.slint:332
 msgid "Drag items from the island into any folder or app. Removing one never deletes your file."
@@ -947,7 +947,7 @@ msgstr "Go"
 
 #: crates/vento-platform/src/linux/extension.rs:136
 msgid "GNOME loads Vento's extension when you log in. Until then Vento cannot see your drags."
-msgstr "GNOME charge l’extension de Vento à l’ouverture de session. D’ici là, Vento ne voit pas vos glissements."
+msgstr "GNOME charge l’extension de Vento à l’ouverture de session. D’ici là, Vento ne voit pas vos glisser-déposer."
 
 #: crates/vento/ui/settings_pages.slint:2289
 msgid "GPL-3.0-only. Wheel icons are from Tabler Icons 3.49.0, MIT-licensed."
@@ -959,7 +959,7 @@ msgstr "Général"
 
 #: crates/vento/src/notice.rs:46
 msgid "Get it"
-msgstr "Obtenir"
+msgstr "Télécharger"
 
 #: crates/vento/ui/settings_pages.slint:1408
 msgid "Ghost"
@@ -1123,7 +1123,7 @@ msgstr "Gardez-la sur l’îlot, prête à glisser n’importe où"
 
 #: crates/vento/ui/welcome.slint:1081
 msgid "Keeps the last 50 things you copy. Open it with {}."
-msgstr "Garde les 50 dernières choses copiées. Ouvrez-le avec {}."
+msgstr "Conserve vos 50 dernières copies. Ouvrez l’historique avec {}."
 
 #: crates/vento/src/exec/archive.rs:156
 msgid "Kept {name}: changed since it was made"
@@ -1163,7 +1163,7 @@ msgstr[1] "{n} éléments qui n’existent plus ont été ignorés"
 
 #: crates/vento/ui/controls.slint:645
 msgid "Less {}"
-msgstr "Moins : {}"
+msgstr "Réduire {}"
 
 #: crates/vento/ui/settings_window.slint:323
 msgid "Let go on Move in the wheel and pick a folder."
@@ -1279,7 +1279,7 @@ msgstr "Autres façons de partager"
 
 #: crates/vento/ui/controls.slint:665
 msgid "More {}"
-msgstr "Plus : {}"
+msgstr "Augmenter {}"
 
 #: crates/vento-core/src/share.rs:55
 msgid "More…"
@@ -1371,7 +1371,7 @@ msgstr "Nouvelle durée"
 
 #: crates/vento/src/main.rs:1242
 msgid "New: try the Virtual island in Settings › Island"
-msgstr "Nouveau : essayez l’îlot virtuel dans Réglages › Îlot"
+msgstr "Nouveau : essayez l’îlot virtuel dans Réglages › Îlot"
 
 #: crates/vento/ui/welcome.slint:1192
 msgid "Next"
@@ -1675,7 +1675,7 @@ msgstr "Placer les coupes"
 
 #: crates/vento/ui/settings_pages.slint:1731
 msgid "Plain"
-msgstr "Brut"
+msgstr "Texte brut"
 
 #: crates/vento/src/settings_window/mod.rs:2030
 msgid "Plain pill"
@@ -1695,7 +1695,7 @@ msgstr "Raccourci de la Poche"
 
 #: crates/vento/ui/controls.slint:824
 msgid "Press a shortcut…"
-msgstr "Appuyez sur un raccourci…"
+msgstr "Saisissez un raccourci…"
 
 #: crates/vento/ui/settings_pages.slint:1683
 msgid "Press it while dragging a file to open the wheel"
@@ -1983,11 +1983,11 @@ msgstr "Envoyez des fichiers à des personnes et à des apps"
 
 #: crates/vento-core/src/share.rs:65
 msgid "Send with Mail"
-msgstr "Envoyer avec Mail"
+msgstr "Envoyer par Mail"
 
 #: crates/vento-core/src/share.rs:64
 msgid "Send with Messages"
-msgstr "Envoyer avec Messages"
+msgstr "Envoyer par Messages"
 
 #: crates/vento/ui/rename.slint:917
 msgid "Separator"
@@ -2035,7 +2035,7 @@ msgstr "Partager"
 
 #: crates/vento-core/src/share.rs:63
 msgid "Share with AirDrop"
-msgstr "Partager avec AirDrop"
+msgstr "Partager par AirDrop"
 
 #: crates/vento-core/src/share.rs:98
 msgid "Share…"
@@ -2173,7 +2173,7 @@ msgstr "Rester éveillé jusqu’à"
 
 #: crates/vento/src/panel/mod.rs:133
 msgid "Still on {running}. {reason}"
-msgstr "Toujours sur {running}. {reason}"
+msgstr "Toujours sur la version {running}. {reason}"
 
 #: crates/vento/ui/controls.slint:1041
 msgid "Stop"
@@ -2189,7 +2189,7 @@ msgstr "Empêchez l’ordinateur de se mettre en veille pendant un moment"
 
 #: crates/vento/src/welcome_window/mod.rs:719
 msgid "Stored on this Mac without encryption. Copies that password managers mark as private are skipped."
-msgstr "Stocké sur ce Mac sans chiffrement. Les copies que les gestionnaires de mots de passe marquent comme privées sont ignorées."
+msgstr "Stockées sur ce Mac sans chiffrement. Les copies marquées comme privées par les gestionnaires de mots de passe sont ignorées."
 
 #: crates/vento/src/welcome_window/mod.rs:723
 msgid "Stored on this computer without encryption. Copies that password managers mark as private are skipped."
@@ -2317,7 +2317,7 @@ msgstr "Durées dans le panneau"
 
 #: crates/vento-core/src/rename/labels.rs:66
 msgid "Title Case"
-msgstr "Casse de titre"
+msgstr "Majuscule à chaque mot"
 
 #: crates/vento/ui/pdf.slint:712
 msgid "To images"
@@ -2533,7 +2533,7 @@ msgstr "Vento fonctionne grâce à son extension GNOME Shell, et les extensions 
 
 #: crates/vento/src/main.rs:672
 msgid "Vento {version} is out"
-msgstr "Vento {version} est sorti"
+msgstr "Vento {version} est disponible"
 
 #: crates/vento/src/whats_new_window/mod.rs:433
 msgid "Vento {v}"
@@ -2585,7 +2585,7 @@ msgstr "Ce que démarre un clic sur la tuile Rester éveillé, ou sur Activer Re
 
 #: crates/vento/ui/welcome.slint:971
 msgid "What do you do most?"
-msgstr "Que faites-vous le plus ?"
+msgstr "Que faites-vous le plus souvent ?"
 
 #: crates/vento/ui/whats_new.slint:277
 msgid "What's new in Vento"
@@ -2617,7 +2617,7 @@ msgstr "Où s’ouvre l’action Terminal"
 
 #: crates/vento/ui/settings_pages.slint:1508
 msgid "Where the island shows when another screen is connected."
-msgstr "Où l’île s’affiche quand un autre écran est connecté."
+msgstr "Où l’îlot s’affiche quand un autre écran est connecté."
 
 #: crates/vento/ui/settings_window.slint:362
 msgid "While it runs, a small cup shows beside the Vento icon."
@@ -2798,8 +2798,8 @@ msgstr "{name} conservé : modifié depuis sa création"
 #: crates/vento/src/exec.rs:150
 msgid "kept {n} changed"
 msgid_plural "kept {n} changed"
-msgstr[0] "{n} modifié conservé"
-msgstr[1] "{n} modifiés conservés"
+msgstr[0] "{n} élément modifié conservé"
+msgstr[1] "{n} éléments modifiés conservés"
 
 #: crates/vento/src/exec/archive.rs:168
 msgid "kept {n} item: changed since it was made"
