@@ -102,6 +102,17 @@ footer .in { display: flex; justify-content: space-between; flex-wrap: wrap; gap
 footer a { text-decoration: none; margin-left: 18px; }
 footer a:hover { color: var(--ink); }
 
+/* The privacy policy: one column of text. */
+.policy { padding-top: 56px; padding-bottom: 96px; }
+.policy > * { max-width: 700px; }
+.policy h1 { font-size: 38px; }
+.policy h2 { font-size: 20px; font-weight: 600; margin: 44px 0 10px; }
+.policy p { margin: 0 0 14px; }
+.policy .date { color: var(--muted); margin: 14px 0 32px; }
+.policy ul { margin: 0; padding-left: 20px; }
+.policy li { margin-bottom: 8px; }
+.policy code { font-family: 'JetBrains Mono', monospace; font-size: 14px; overflow-wrap: anywhere; }
+
 /* Animated scenes, drawn on a fixed 960x600 stage and scaled to fit */
 .scene { position: relative; width: 100%; aspect-ratio: 16 / 10; border-radius: 22px; overflow: hidden; box-shadow: 0 0 0 1px #111A2E14, 0 40px 80px -30px #111A2E66; background: #111A2E; }
 .scene.big { margin-bottom: 112px; }
