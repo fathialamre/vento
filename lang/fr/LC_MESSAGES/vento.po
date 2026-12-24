@@ -537,7 +537,7 @@ msgstr "Copier le chemin"
 
 #: crates/vento/ui/pocket.slint:975
 msgid "Copy something and it shows up here"
-msgstr "Copiez quelque chose : il apparaîtra ici"
+msgstr "Copiez quelque chose : il apparaîtra ici"
 
 #: crates/vento/ui/pocket.slint:1978
 msgid "Copy text"
@@ -639,7 +639,7 @@ msgstr "Impossible de rétablir {name} : {reason}. Rien n’a été modifié."
 
 #: crates/vento-core/src/rename/labels.rs:202
 msgid "Couldn't put back {name}: {reason}. These items could not be put back:"
-msgstr "Impossible de rétablir {name} : {reason}. Ces éléments n’ont pas pu être rétablis :"
+msgstr "Impossible de rétablir {name} : {reason}. Ces éléments n’ont pas pu être rétablis :"
 
 #: crates/vento/src/rename/mod.rs:183
 msgid "Couldn't read the items"
@@ -947,7 +947,7 @@ msgstr "Go"
 
 #: crates/vento-platform/src/linux/extension.rs:136
 msgid "GNOME loads Vento's extension when you log in. Until then Vento cannot see your drags."
-msgstr "GNOME charge l’extension de Vento à l’ouverture de session. D’ici là, Vento ne voit pas vos glisser-déposer."
+msgstr "GNOME charge l’extension de Vento à l’ouverture de session. D’ici là, Vento ne voit pas vos glissements."
 
 #: crates/vento/ui/settings_pages.slint:2289
 msgid "GPL-3.0-only. Wheel icons are from Tabler Icons 3.49.0, MIT-licensed."
@@ -2193,7 +2193,7 @@ msgstr "Stockées sur ce Mac sans chiffrement. Les copies marquées comme privé
 
 #: crates/vento/src/welcome_window/mod.rs:723
 msgid "Stored on this computer without encryption. Copies that password managers mark as private are skipped."
-msgstr "Stocké sur cet ordinateur sans chiffrement. Les copies que les gestionnaires de mots de passe marquent comme privées sont ignorées."
+msgstr "Stockées sur cet ordinateur sans chiffrement. Les copies que les gestionnaires de mots de passe marquent comme privées sont ignorées."
 
 #: crates/vento/ui/settings_pages.slint:580
 msgid "Sweep"
@@ -2585,7 +2585,7 @@ msgstr "Ce que démarre un clic sur la tuile Rester éveillé, ou sur Activer Re
 
 #: crates/vento/ui/welcome.slint:971
 msgid "What do you do most?"
-msgstr "Que faites-vous le plus souvent ?"
+msgstr "Que faites-vous le plus souvent ?"
 
 #: crates/vento/ui/whats_new.slint:277
 msgid "What's new in Vento"
